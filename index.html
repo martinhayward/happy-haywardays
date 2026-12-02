@@ -373,7 +373,7 @@ const COST = {
     }
   },
   snowman: {
-    name: 'Snowman', headOver: 1, drops: 'snow', face: { x: 0, y: -195, rx: 33, ry: 41 }, sh: { x: 56, y: -105 }, sleeve: '#6b4a2b', armW: 10, hand: TWIG, mitt: '#6b4a2b', leg: INK, boot: INK,
+    name: 'Snowman', headOver: 1, drops: 'snow', noLegs: 1, base: 146, face: { x: 0, y: -195, rx: 33, ry: 41 }, sh: { x: 56, y: -105 }, sleeve: '#6b4a2b', armW: 10, hand: TWIG, mitt: '#6b4a2b', leg: INK, boot: INK,
     shape: (() => { const q = new Path2D(); q.addPath(snip(0, 36, 114, 110, 30, 71, .02)); q.addPath(snip(0, -92, 76, 72, 26, 72, .025)); return q; })(),
     draw(c) {
       const lo = snip(0, 36, 114, 110, 30, 71, .02), up = snip(0, -92, 76, 72, 26, 72, .025);
@@ -671,10 +671,13 @@ function restOf(C) {
   [-1, 1].forEach(side => {
     const n = side < 0 ? 'l' : 'r', a = REST.la, s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
     const l = REST.ll, hp = [side * hip.x, hip.y], k = seg(hp, rad(l[0]), 76, side), f = seg(k, rad(l[0] + l[1]), 74, side);
-    R.seg.push({ id: n + 'aU', a: s0, b: e, w: 17 }, { id: n + 'aF', a: e, b: h, w: 17, cap: 24 }, { id: n + 'lT', a: hp, b: k, w: 19 }, { id: n + 'lS', a: k, b: f, w: 19 });
+    R.seg.push({ id: n + 'aU', a: s0, b: e, w: 17 }, { id: n + 'aF', a: e, b: h, w: 17, cap: 24 });
+    if (C.noLegs) return;
+    R.seg.push({ id: n + 'lT', a: hp, b: k, w: 19 }, { id: n + 'lS', a: k, b: f, w: 19 });
     R.feet.push({ id: n + 'f', c: [f[0] + side * 9, f[1] + 5] });
     R.sole = Math.max(R.sole, f[1] + 18);
   });
+  if (C.noLegs) R.sole = C.base;
   return (C._rest = R);
 }
 function distSeg(x, y, a, b) {
@@ -739,18 +742,19 @@ function drawDancer(c, d, p, X, G, z, direct) {
       drawSticker(c, s, C); c.restore();
     });
   };
-  const legs = [-1, 1].map(side => { const a = side < 0 ? p.ll : p.rl, h = [side * hip.x + p.dx, hip.y], k = seg(h, rad(a[0]), 76, side), f = seg(k, rad(a[0] + a[1]), 74, side); return { side, h, k, f }; });
-  let sole = soleOf(legs, p, hip);
-  if (!direct) sole = plantFeet(d, legs, sole, p);
-  c.save(); c.fillStyle = 'rgba(40,30,60,.17)'; c.beginPath(); c.ellipse(X + p.dx * z, G + 3 * z, Math.max(30, 120 - p.jump * .6) * z, 11 * z, 0, 0, TAU); c.fill(); c.restore();
-  c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - p.jump); SH = z;
+  const legs = C.noLegs ? [] : [-1, 1].map(side => { const a = side < 0 ? p.ll : p.rl, h = [side * hip.x + p.dx, hip.y], k = seg(h, rad(a[0]), 76, side), f = seg(k, rad(a[0] + a[1]), 74, side); return { side, h, k, f }; });
+  let sole = C.noLegs ? C.base : soleOf(legs, p, hip);
+  if (!direct && !C.noLegs) sole = plantFeet(d, legs, sole, p);
+  const lift = p.jump + (p.hop || 0), pivot = C.noLegs ? C.base : hip.y;   /* no legs: rock on the base, and hop */
+  c.save(); c.fillStyle = 'rgba(40,30,60,.17)'; c.beginPath(); c.ellipse(X + p.dx * z, G + 3 * z, Math.max(30, 120 - (p.jump + (p.hop || 0)) * .6) * z, 11 * z, 0, 0, TAU); c.fill(); c.restore();
+  c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - lift); SH = z;
   legs.forEach(g => {
     strokeLimb(c, [g.h, g.k, g.f], C.leg, 28, C.stripe);
     c.save(); c.translate(g.f[0], g.f[1] + 5); c.scale(g.side, 1); paper(c, C.foot || BOOT, C.boot, .7); c.restore();
     const n = g.side < 0 ? 'l' : 'r'; ride(n + 'lT', g.h, g.k); ride(n + 'lS', g.k, g.f);
     if (S && d._limbs) { const fc = R.feet[g.side < 0 ? 0 : 1].c; d.stickers.forEach((s, i) => { if (d._att[i] !== n + 'f') return; c.save(); c.translate(g.f[0] + g.side * 9 - fc[0], g.f[1] + 5 - fc[1]); drawSticker(c, s, C); c.restore(); }); }
   });
-  c.translate(p.dx, hip.y); c.rotate(rad(p.rot)); c.translate(0, -hip.y);
+  c.translate(p.dx * (C.noLegs ? .6 : 1), pivot); c.rotate(rad(p.rot)); c.translate(0, -pivot);
   const arms = front => [-1, 1].forEach(side => {
     const a = side < 0 ? p.la : p.ra;
     if (!!a[2] !== front) return;
@@ -1166,11 +1170,12 @@ function drawStage(t, c, W, H, k) {
     const row = Math.floor(j / best.cols), inRow = row === best.rows - 1 ? n - row * best.cols : best.cols, col = j - row * best.cols;
     const X = W / 2 + (col - (inRow - 1) / 2) * 330 * best.s, G = (row + 1) * H / best.rows - 54 * best.s, z = best.s * SIZE[d.size || 0];
     const P = poseAt(beat, j), nowS = performance.now() / 1000;
+    if (COST[d.costume].noLegs) P.hop = 13 * Math.max(0, Math.sin(TAU * beat));
     const drops = COST[d.costume].drops;      /* what this outfit leaves behind as it dances, if anything */
     if (drops) {
       const list = d._poops || (d._poops = []);
       if (nowS > (d._nextPoop || (d._nextPoop = nowS + 1 + Math.random() * 2))) {
-        list.push({ x: P.dx - 18 + Math.random() * 36, t0: nowS, r: Math.random() * .8 - .4, v: Math.floor(Math.random() * 3) }); if (list.length > 14) list.shift();
+        list.push({ x: drops === 'snow' ? (Math.random() < .5 ? -1 : 1) * (100 + Math.random() * 40) : P.dx - 18 + Math.random() * 36, t0: nowS, r: Math.random() * .8 - .4, v: Math.floor(Math.random() * 3) }); if (list.length > 14) list.shift();
         d._nextPoop = nowS + 1.2 + Math.random() * 3.6; if (drops === 'poop') plop();
       }
       list.forEach(o => {
