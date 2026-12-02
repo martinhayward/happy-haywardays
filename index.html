@@ -209,7 +209,7 @@ a.btn { text-decoration: none; }
     <div class="scrap deck">
       <span class="label">Take it with you</span>
       <button class="btn red" id="b-rec" type="button">Record a 15-second video</button>
-      <span class="note" id="rec-msg" aria-live="polite">Records the dance with its music in a holly border, with a title and a finish, shaped for phones and feeds.</span>
+      <span class="note" id="rec-msg" aria-live="polite">Records the dance with its music in a holly border, with a title and a finish, in the shape that fits your dancers best.</span>
     </div>
     <div class="scrap clip" id="clip" hidden>
       <h2>Your video</h2>
@@ -1167,6 +1167,15 @@ const LIGHTS = ['#d8322f', '#f2d21b', '#1f9a94', '#ee7fa6', '#f6f4ef'];
 const frac = v => v - Math.floor(v);
 /* every flake has its own place, depth, sway and speed, so the snow never falls in rows or repeats */
 const SNOW = (r => Array.from({ length: 44 }, () => ({ x: r(), y: r(), z: r(), ph: r() * TAU, sw: .4 + r() * .9 })))(rng(1224));
+/* layout: one row, or two if that lets everyone be bigger */
+function layoutFor(n, W, H) {
+  let best = null;
+  for (let rows = 1; rows <= 2; rows++) {
+    const cols = Math.ceil(n / rows), s = Math.min(W / (cols * 330 + 90), H / (rows * 640));
+    if (!best || s > best.s * 1.05) best = { rows, cols, s };
+  }
+  return best;
+}
 function drawStage(t, c, W, H, k) {
   const beat = Math.max(0, t / A.spq / A.S.pulse);
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = SHEET; c.fillRect(0, 0, W, H);
@@ -1187,17 +1196,12 @@ function drawStage(t, c, W, H, k) {
       c.fillStyle = LIGHTS[i % 4]; c.fillRect(-6 * k, -3 * k, 12 * k, 6 * k); c.restore();
     }
   }
-  /* layout: one row, or two if that lets everyone be bigger */
-  const n = dancers.length; let best = null;
-  for (let rows = 1; rows <= 2; rows++) {
-    const cols = Math.ceil(n / rows), s = Math.min(W / (cols * 330 + 90), H / (rows * 640));
-    if (!best || s > best.s * 1.05) best = { rows, cols, s };
-  }
+  const n = dancers.length, best = layoutFor(n, W, H), lift = (H / best.rows - 640 * best.s) / 2;   /* spare height is shared above and below */
   const want = clamp(Math.ceil(best.s * 2) / 2, 1, 3);
   if (want !== SPRK) SPRK = want;
   dancers.forEach((d, j) => {
     const row = Math.floor(j / best.cols), inRow = row === best.rows - 1 ? n - row * best.cols : best.cols, col = j - row * best.cols;
-    const X = W / 2 + (col - (inRow - 1) / 2) * 330 * best.s, G = (row + 1) * H / best.rows - 54 * best.s, z = best.s * SIZE[d.size || 0];
+    const X = W / 2 + (col - (inRow - 1) / 2) * 330 * best.s, G = (row + 1) * H / best.rows - 54 * best.s - lift, z = best.s * SIZE[d.size || 0];
     const P = poseAt(beat, j), nowS = performance.now() / 1000;
     if (COST[d.costume].noLegs) P.hop = 13 * Math.max(0, Math.sin(TAU * beat));
     const drops = COST[d.costume].drops;      /* what this outfit leaves behind as it dances, if anything */
@@ -1241,15 +1245,27 @@ function drawStage(t, c, W, H, k) {
 }
 
 /* ---------- record a clip to download or share ---------- */
-const rcv = document.createElement('canvas'); rcv.width = 1080; rcv.height = 1350;   /* 4:5, the shape feeds like */
+const rcv = document.createElement('canvas'); rcv.width = 1080; rcv.height = 1350;
 rcv.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none'; rcv.setAttribute('aria-hidden', 'true'); document.body.appendChild(rcv);
 const rctx = rcv.getContext('2d'), REC_SECS = 15, OUTRO = 3;
 /* the dance is drawn on a smaller sheet that sits inside a holly border */
 const FB = 58, inner = document.createElement('canvas'); inner.width = rcv.width - FB * 2; inner.height = rcv.height - FB * 2;
 const ictx = inner.getContext('2d');
+/* The clip takes whichever of the usual shapes lets this cast dance biggest, so nobody is left small under a lot of
+   empty sheet: one dancer gets a portrait, two a square, three a wide screen, and so on. */
+const SHAPES = [[1080, 1350], [1080, 1920], [1080, 1080], [1920, 1080]];
+function shapeClip() {
+  const n = dancers.length; let pick = null, top = 0;
+  SHAPES.forEach(q => {
+    const W = q[0] - FB * 2, H = q[1] - FB * 2, sc = layoutFor(n, W, H).s, fill = sc * sc / (W * H);
+    if (fill > top * 1.02) { top = fill; pick = q; }
+  });
+  if (rcv.width !== pick[0] || rcv.height !== pick[1]) { rcv.width = pick[0]; rcv.height = pick[1]; }
+  inner.width = cardCv.width = pick[0] - FB * 2; inner.height = cardCv.height = pick[1] - FB * 2;
+}
 let frameCv = null;
 function hollyFrame() {
-  if (frameCv) return frameCv;
+  if (frameCv && frameCv.width === rcv.width && frameCv.height === rcv.height) return frameCv;
   const W = rcv.width, H = rcv.height, cv = frameCv = document.createElement('canvas'), c = cv.getContext('2d'), keep = SH, r = rng(2026);
   cv.width = W; cv.height = H; SH = 2;
   /* a cream mount with a scissor-cut window */
@@ -1350,7 +1366,9 @@ function castLine() {
 function drawClip(R, t) {
   const W = inner.width, H = inner.height;
   drawStage(Math.max(0, t), ictx, W, H, 2);
-  ictx.setTransform(1, 0, 0, 1, 0, 0); ictx.font = '40px ' + HAND; ictx.textAlign = 'right'; ictx.textBaseline = 'alphabetic'; ictx.fillStyle = 'rgba(35,31,32,.55)'; ictx.fillText('Happy Haywardays', W - 24, H - 20);
+  /* the name runs up the right-hand edge, where no name tag can sit under it */
+  ictx.setTransform(1, 0, 0, 1, 0, 0); ictx.save(); ictx.translate(W - 20, H - 26); ictx.rotate(-Math.PI / 2);
+  ictx.font = '40px ' + HAND; ictx.textAlign = 'left'; ictx.textBaseline = 'alphabetic'; ictx.fillStyle = 'rgba(35,31,32,.55)'; ictx.fillText('Happy Haywardays', 0, 0); ictx.restore();
   /* the title sheet lifts away on the downbeat; the closing sheet drops to land on the last chord */
   let card = null, y = 0;
   const spb = A.spq * A.S.pulse;
@@ -1369,6 +1387,7 @@ function startRec() {
   if (rec || mode !== 'dance') return;
   const type = recType();
   if (!type) { recMsg('This browser cannot record video. Try a recent Chrome or Safari, or use your phone’s screen recording.'); return; }
+  shapeClip();
   startMusic(songKey); danceStart = performance.now() / 1000; dancers.forEach(d => { d._feet = null; d._poops = null; d._nextPoop = 0; }); lastFrame = -1;
   const stream = rcv.captureStream(24), chunks = [];
   let tap = null;
