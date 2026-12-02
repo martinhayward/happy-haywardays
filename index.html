@@ -415,7 +415,6 @@ const COST = {
 const HIP0 = { x: 38, y: 90 }, SIZE = [1, .8, .62];
 
 /* ---------- decorations ---------- */
-const garlandPath = (() => { const b = []; for (let x = -150; x <= 150; x += 15) b.push([x, 44 * (1 - (x / 150) ** 2) - 22, 11]); return blobs(b); })();
 const zigzagPath = (() => { const top = [], bot = []; for (let x = -165, i = 0; x <= 165; x += 22, i++) { top.push([x, i % 2 ? -14 : -2]); bot.unshift([x, i % 2 ? 2 : 14]); } return poly(top.concat(bot)); })();
 function line(c, draw, col, w, sh = .6, dash) {
   c.save(); c.lineCap = dash ? 'butt' : 'round'; c.lineJoin = 'round'; c.lineWidth = w; c.strokeStyle = col;
@@ -463,13 +462,12 @@ const STK = {
   tag: { n: 'gift tag', r: 24, draw: c => { line(c, () => { c.moveTo(0, -14); c.quadraticCurveTo(-10, -30, -20, -24); }, RED, 2.5, .3); paper(c, poly([[-8, -24], [8, -24], [14, -14], [14, 22], [-14, 22], [-14, -14]]), '#c9a877', .7); c.fillStyle = INK; c.fill(circ(0, -14, 3.2)); c.fillRect(-8, 0, 16, 2); c.fillRect(-8, 8, 11, 2); } },
   curl: { n: 'ribbon curl', r: 19, draw: c => line(c, () => { for (let a = 0; a <= 4.2 * Math.PI; a += .25) { const q = 3 + a * 1.15; a ? c.lineTo(Math.cos(a) * q, Math.sin(a) * q) : c.moveTo(q, 0); } }, '#c22825', 5) },
   stamp: { n: 'stamp', r: 22, draw: c => { paper(c, rr(-15, -18, 30, 36, 2), WHITE, .7); paper(c, rect(-10, -13, 20, 26), RED, 0); c.fillStyle = WHITE; c.fill(poly([[0, -8], [7, 7], [-7, 7]])); } },
-  garland: { n: 'garland', r: 0, wide: 1, draw: c => paper(c, garlandPath, GREEN, .7) },
   zigzag: { n: 'gold zigzag band', r: 0, wide: 1, clip: 1, draw: c => paper(c, zigzagPath, GOLD, .5) },
   stripe: { n: 'white band', r: 0, wide: 1, clip: 1, draw: c => paper(c, rect(-165, -9, 330, 18), WHITE, .5) }
 };
 /* what belongs on each outfit. Nobody hangs baubles on Santa */
 const KIT = {
-  tree: ['red', 'kraft', 'snow', 'star', 'cane', 'bell', 'garland'],
+  tree: ['red', 'kraft', 'snow', 'star', 'cane', 'bell', 'bow'],
   bauble: ['flake', 'sparkle', 'sequin', 'sequinP', 'snow', 'star', 'cane', 'zigzag', 'stripe'],
   santa: ['btnBlack', 'btnGold', 'holly', 'mistletoe', 'cane', 'pompom', 'cookie'],
   elf: ['bell', 'cane', 'btnGold', 'pompom', 'patch', 'heart', 'star'],
@@ -478,7 +476,7 @@ const KIT = {
   snowman: ['coal', 'carrot', 'btnGold', 'holly', 'bow', 'heart', 'cane'],
   reindeer: ['nose', 'bell', 'holly', 'dotW', 'star', 'heart', 'cane']
 };
-const BAND_Y = { tree: 34, bauble: -30 };
+const BAND_Y = { bauble: -30 };
 function drawSticker(c, s, C) {
   const K = STK[s.k];
   c.save(); if (K.clip) c.clip(C.shape);
@@ -806,12 +804,7 @@ function newDancer(name, costume, size, seed) {
   if (seed) autoDecorate(d, rng(seed));
   return d;
 }
-function starters() {
-  const a = newDancer('You', 'tree', 0);
-  a.stickers = [['red', -70, -22], ['red', 22, -44], ['red', 82, 62], ['red', -28, 76], ['red', -118, 98], ['red', 126, 104],
-    ['star', -26, -82], ['cane', 62, 6], ['star', -82, 44], ['cane', 30, 108], ['star', 44, -88], ['garland', 0, 34]].map(s => ({ k: s[0], x: s[1], y: s[2], r: 0 }));
-  return [a];
-}
+function starters() { return [newDancer('You', 'tree', 0)]; }   /* everyone starts undecorated */
 let saveT = 0;
 function save() {
   clearTimeout(saveT);
@@ -990,7 +983,7 @@ Object.keys(COST).forEach(k => {
   const c = cv.getContext('2d'), s = .3; c.setTransform(s, 0, 0, s, 64, 144 - 162 * s - 2); SH = s;
   C.draw(c); if (C.under) C.under(c); drawFace(c, { img: null }, C.face); if (C.over) C.over(c);
   b.appendChild(cv); b.appendChild(document.createTextNode(C.name)); outfits.appendChild(b);
-  b.addEventListener('click', () => { const d = cur(); if (d.costume === k) return; d.costume = k; sel = -1; if (d.stickers.length) autoDecorate(d); syncForm(); touch(); save(); });
+  b.addEventListener('click', () => { const d = cur(); if (d.costume === k) return; d.costume = k; sel = -1; d.stickers = [];   /* a new outfit starts clean; the old outfit's decorations don't belong on it */ syncForm(); touch(); save(); });
 });
 let undo = null, undoT = 0;
 function removeDancer(i) {
@@ -1028,7 +1021,7 @@ function renderCast() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tag add'; b.textContent = '+ add a dancer';
     b.addEventListener('click', () => {
       const used = dancers.map(d => d.costume), k = Object.keys(COST).find(c => !used.includes(c)) || 'tree';
-      dancers.push(newDancer('', k, 0, Date.now() % 9973 + 1)); ci = dancers.length - 1; sel = -1;
+      dancers.push(newDancer('', k, 0)); ci = dancers.length - 1; sel = -1;
       if (mode !== 'make') setMode('make'); renderCast(); syncForm(); touch(); save(); $('f-name').focus();
     });
     castEl.appendChild(b);
