@@ -133,6 +133,7 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--red); height: 
 .deck { padding-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .deck .label { font-family: var(--hand); font-size: 1.5rem; line-height: 1; margin-right: 4px; }
 .deck .gap { flex: 1 1 0; }
+.deck .field { flex: 0 1 230px; }
 .deck .note { flex: 1 1 220px; min-width: 0; }
 a.btn { text-decoration: none; }
 .clip { justify-items: start; }
@@ -207,8 +208,9 @@ a.btn { text-decoration: none; }
     </div>
     <div class="scrap deck">
       <span class="label">Take it with you</span>
+      <label class="field" for="f-title"><span>Opening title</span><input id="f-title" type="text" maxlength="32" placeholder="Happy Holidays" autocomplete="off"></label>
       <button class="btn red" id="b-rec" type="button">Record a 15-second video</button>
-      <span class="note" id="rec-msg" aria-live="polite">Records the dance with its music in a holly border, with a title and a finish, in the shape that fits your dancers best.</span>
+      <span class="note" id="rec-msg" aria-live="polite">Records the dance with its music in a holly border, with your title and a finish, in the shape that fits your dancers best.</span>
     </div>
     <div class="scrap clip" id="clip" hidden>
       <h2>Your video</h2>
@@ -1317,7 +1319,7 @@ function clipCard(lines, sub, foot, poster) {
   b.fillStyle = '#262238'; b.fillRect(0, 0, W, H); b.fillStyle = grain(b); b.fillRect(0, 0, W, H);
   const DISPLAY = '900 100px "Londrina Solid", "Arial Black", Impact, sans-serif';
   c.setTransform(1, 0, 0, 1, 0, 0); c.font = DISPLAY;
-  const size = Math.min(230, ...lines.map(l => 100 * (W - 130) / c.measureText(l).width)), font = DISPLAY.replace('100px', size + 'px'), glyphs = [];
+  const size = Math.min(230, H * .5 / lines.length, ...lines.map(l => 100 * (W - 130) / c.measureText(l).width)), font = DISPLAY.replace('100px', size + 'px'), glyphs = [];
   let y = H * .4 - (lines.length - 1) * size * .5;
   c.font = font;
   lines.forEach(l => {
@@ -1362,6 +1364,23 @@ function clipCard(lines, sub, foot, poster) {
     SH = keep; return cardCv;
   };
 }
+/* the words on the opening sheet are the maker's own; left blank, it wishes everyone happy holidays */
+const TITLE_KEY = 'snipjingle.title';
+try { $('f-title').value = localStorage.getItem(TITLE_KEY) || ''; } catch (e) {}
+$('f-title').addEventListener('input', e => { try { localStorage.setItem(TITLE_KEY, e.target.value); } catch (err) {} });
+/* break the title into one to three lines of much the same length, never splitting a word */
+function titleLines() {
+  const words = ($('f-title').value.trim() || 'Happy Holidays').split(/\s+/), len = words.join(' ').length;
+  const n = Math.min(3, words.length, Math.max(1, Math.ceil(len / 9)));
+  let best = null;
+  for (let i = 1; i <= words.length; i++) for (let j = i; j <= words.length; j++) {     /* cut after word i and word j */
+    const lines = [words.slice(0, i), words.slice(i, j), words.slice(j)].filter(l => l.length).map(l => l.join(' '));
+    if (lines.length !== n) continue;
+    const longest = Math.max(...lines.map(l => l.length));
+    if (!best || longest < best.longest) best = { lines, longest };
+  }
+  return best.lines;
+}
 function castLine() {
   const names = dancers.map(d => (d.name || '').trim()).filter(n => n && n !== 'You');
   return names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : names[0] || '';
@@ -1399,7 +1418,7 @@ function startRec() {
   try { mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 }); } catch (e) { recMsg('Recording would not start in this browser.'); return; }
   const cast = castLine(), endQ = Math.max(1, Math.round((REC_SECS - OUTRO) / (A.spq * 8))) * 8;   /* stop on a phrase end, near enough to the length promised */
   const me = { mr, cancel: false, introT: A.spq * (A.spq * 4 >= 1.6 ? 4 : 8), endT: endQ * A.spq, stopT: endQ * A.spq + OUTRO,
-    intro: clipCard(['Happy', 'Haywardays'], cast ? 'starring ' + cast : 'a paper Christmas dance', '', true),
+    intro: clipCard(titleLines(), cast ? 'starring ' + cast : 'a paper Christmas dance', '', true),
     outro: clipCard(['Merry', 'Christmas!'], cast ? 'from ' + cast : '', 'happyhaywardays.com') };
   finale(endQ); drawClip(me, 0);
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -1424,7 +1443,7 @@ function startRec() {
 }
 function recUI(on) {
   $('b-rec').disabled = on; if (!on) $('b-rec').textContent = 'Record a ' + REC_SECS + '-second video';
-  $('songs').querySelectorAll('button').forEach(b => { b.disabled = on; });
+  $('songs').querySelectorAll('button').forEach(b => { b.disabled = on; }); $('f-title').disabled = on;
 }
 $('b-rec').addEventListener('click', startRec);
 $('b-share').addEventListener('click', () => { if (clipFile && navigator.share) navigator.share({ files: [clipFile], title: 'Happy Haywardays', text: 'Happy Haywardays!' }).catch(() => {}); });
