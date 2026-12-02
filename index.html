@@ -1076,7 +1076,9 @@ const SONGS = {
 };
 let mute = null;
 let ac = null, master = null, noise = null, A = null, pumpT = 0, soundOn = true, songKey = 'jingle';
-function env(g, t, peak, dur) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); }
+/* A new gain node is wide open until its first scheduled value takes hold, which can be a few samples after its
+   source has started: enough to let a tick of full-volume sound through. So every note's gain starts shut. */
+function env(g, t, peak, dur) { g.gain.value = 0; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); }
 function tone(type, f, t, peak, dur, f2) {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur * .7);
@@ -1116,7 +1118,7 @@ function startMusic(key) {
       noise = ac.createBuffer(1, ac.sampleRate * .15, ac.sampleRate);
       const ch = noise.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     }
-    ac.resume(); if (master) master.disconnect();
+    ac.resume(); hush();
     master = ac.createGain(); master.gain.value = .8; mute = ac.createGain(); mute.gain.value = soundOn ? 1 : 0; master.connect(mute); mute.connect(ac.destination);
   } catch (e) { ac = null; }
   const wall = performance.now() / 1000, t = ac ? ac.currentTime : wall;
@@ -1135,7 +1137,14 @@ function finale(q) {
     for (let i = 0; i < 9; i++) jingle(t + i * .07, .1 * (1 - i / 10));
   } catch (e) {}
 }
-function stopMusic() { clearInterval(pumpT); if (master) { master.disconnect(); master = null; } A = null; }
+/* fade the band out over a few hundredths of a second before unplugging it: cutting it off mid-note makes a click */
+function hush() {
+  if (!master) return;
+  const m = master; master = null;
+  try { m.gain.setTargetAtTime(0, ac.currentTime, .012); } catch (e) {}
+  setTimeout(() => { try { m.disconnect(); } catch (e) {} }, 120);
+}
+function stopMusic() { clearInterval(pumpT); hush(); A = null; }
 let hiddenPause = false;
 const clock = () => (ac && (ac.state === 'running' || hiddenPause) ? ac.currentTime : performance.now() / 1000 + A.off) - A.t0;
 Object.keys(SONGS).forEach(k => {
