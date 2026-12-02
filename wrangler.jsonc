@@ -13,6 +13,10 @@
     {
       "pattern": "happyhaywardays.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "www.happyhaywardays.com",
+      "custom_domain": true
     }
   ]
 }

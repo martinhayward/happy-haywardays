@@ -193,8 +193,8 @@ a.btn { text-decoration: none; }
     </div>
     <div class="scrap deck">
       <span class="label">Take it with you</span>
-      <button class="btn red" id="b-rec" type="button">Record a 12-second video</button>
-      <span class="note" id="rec-msg" aria-live="polite">Records the dance with its music, shaped for phones and feeds.</span>
+      <button class="btn red" id="b-rec" type="button">Record a 15-second video</button>
+      <span class="note" id="rec-msg" aria-live="polite">Records the dance with its music in a holly border, with a title and a finish, shaped for phones and feeds.</span>
     </div>
     <div class="scrap clip" id="clip" hidden>
       <h2>Your video</h2>
@@ -602,7 +602,8 @@ const MOVES = {
   dive: { rate: 2, p: [pose([78, -152, 1], [172, 10], STAND, STAND, { hd: 5 }), pose([78, -152, 1], [172, -20], [24, -40], [24, -40], { dx: -10, rot: -4 }), pose([78, -152, 1], [172, 10], [36, -70], [36, -70], { dx: 10, rot: 4 }), pose([78, -152, 1], [172, -20], [40, -84], [40, -84], { dx: -10, rot: -4, hy: 6 })] },
   trolley: { rate: 1, p: four(pose([62, -62, 1], [150, 5], [4, 0], [22, 0], { rot: 6, dx: 10, hd: -10 }), pose([62, -62, 1], [62, -62, 1], [14, -18], [14, -18])) },
   mower: { rate: 2, p: [pose([70, -30, 1], [50, -20, 1], [30, -50], [10, -6], { rot: 8, dx: 12, hd: -8, hy: 6 }), pose([70, -30, 1], [105, -145, 1], [14, -18], [20, -30], { rot: -6, dx: -8, hd: 8 })] },
-  reel: { rate: 4, p: [pose([100, -35], [62, -98, 1], [20, -28], [14, -18], { rot: -7, hd: 6 }), pose([104, -30], [48, -128, 1], [20, -28], [14, -18], { rot: -9, hd: 4 })] },
+  /* rod held out in one hand; the other winds a small circle in front of the chest, elbow never folding past a right angle or so */
+  reel: { rate: 4, p: [[70, -83], [54, -73], [59, -97], [77, -107]].map((a, i) => pose([i % 2 ? 104 : 100, i % 2 ? -30 : -35], [a[0], a[1], 1], [20, -28], [14, -18], { rot: i % 2 ? -9 : -7, hd: i % 2 ? 4 : 6 })) },
   robot: { rate: 2, p: [pose([95, 90], [95, -90, 1], STAND, STAND, { hd: 14 }), pose([95, -90, 1], [95, -90, 1], STAND, STAND, { hd: 14, rot: 5 }), pose([95, -90, 1], [95, 90], STAND, STAND, { hd: -14 }), pose([95, 90], [95, 90], STAND, STAND, { hd: -14, rot: -5 })] },
   monster: { rate: 1, p: both(pose([75, -15, 1], [60, -5, 1], [2, 0], [30, -10], { rot: -8, dx: -16, hd: 10 })) },
   stir: { rate: 2, p: [pose([70, -60, 1], [30, -80, 1], [20, -30], [20, -30], { rot: -6, dx: -12 }), pose([55, -95, 1], [55, -95, 1], [24, -38], [24, -38], { hy: 5 }), pose([30, -80, 1], [70, -60, 1], [20, -30], [20, -30], { rot: 6, dx: 12 }), pose([45, -50, 1], [45, -50, 1], [16, -22], [16, -22])] },
@@ -1075,7 +1076,7 @@ const low = n => hz(n + ('GAB'.includes(n[0]) ? 2 : 3));
 function pump() {
   if (!ac || !A) return;
   const S = A.S, T = q => A.t0 + q * A.spq, now = ac.currentTime, horizon = now + .3;
-  while (T(A.q) < horizon) {
+  while (T(A.q) < horizon && !(A.q >= A.endQ)) {
     const q = A.q++, t = T(q);
     if (t < now - .02) continue;
     const tri = TRIAD[S.chords[Math.floor(q / 4) % S.chords.length]], beat = q % 4;
@@ -1086,7 +1087,7 @@ function pump() {
   }
   for (;;) {
     const e = S.t.ev[A.mi], t = T(A.loop * S.t.len + e.q);
-    if (t >= horizon) break;
+    if (t >= horizon || A.loop * S.t.len + e.q >= A.endQ) break;
     if (t >= now - .02) { const dur = Math.max(.32, e.d * A.spq * 1.25); tone('triangle', e.f * 2, t, .2, dur); tone('sine', e.f * 4, t, .05, .22); }
     if (++A.mi >= S.t.ev.length) { A.mi = 0; A.loop++; }
   }
@@ -1107,6 +1108,17 @@ function startMusic(key) {
   A = { S, spq: 60 / S.bpm, q: 0, mi: 0, loop: 0, t0: t + .12, off: t - wall };
   clearInterval(pumpT); if (ac) { pump(); pumpT = setInterval(pump, 50); }
   $('songs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === key)));
+}
+/* end the carol at quarter-note q: the band stops there and one last home chord rings out with a shake of bells */
+function finale(q) {
+  A.endQ = q; if (!ac || !master) return;
+  try {
+    const t = A.t0 + q * A.spq, tri = TRIAD[A.S.chords[A.S.chords.length - 1]];
+    tone('triangle', low(tri[0]), t, .34, 2.4); tone('sine', 130, t, .45, .2, 45);
+    tri.forEach(n => tone('triangle', hz(n + 4), t, .1, 2.2));
+    tone('triangle', hz(tri[0] + 5), t, .2, 2.6); tone('sine', hz(tri[0] + 6), t, .05, 1.2);
+    for (let i = 0; i < 9; i++) jingle(t + i * .07, .1 * (1 - i / 10));
+  } catch (e) {}
 }
 function stopMusic() { clearInterval(pumpT); if (master) { master.disconnect(); master = null; } A = null; }
 const clock = () => (ac && ac.state === 'running' ? ac.currentTime : performance.now() / 1000 + A.off) - A.t0;
@@ -1212,7 +1224,94 @@ function drawStage(t, c, W, H, k) {
 /* ---------- record a clip to download or share ---------- */
 const rcv = document.createElement('canvas'); rcv.width = 1080; rcv.height = 1350;   /* 4:5, the shape feeds like */
 rcv.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none'; rcv.setAttribute('aria-hidden', 'true'); document.body.appendChild(rcv);
-const rctx = rcv.getContext('2d'), REC_SECS = 12;
+const rctx = rcv.getContext('2d'), REC_SECS = 15, OUTRO = 3;
+/* the dance is drawn on a smaller sheet that sits inside a holly border */
+const FB = 58, inner = document.createElement('canvas'); inner.width = rcv.width - FB * 2; inner.height = rcv.height - FB * 2;
+const ictx = inner.getContext('2d');
+let frameCv = null;
+function hollyFrame() {
+  if (frameCv) return frameCv;
+  const W = rcv.width, H = rcv.height, cv = frameCv = document.createElement('canvas'), c = cv.getContext('2d'), keep = SH, r = rng(2026);
+  cv.width = W; cv.height = H; SH = 2;
+  /* a cream mount with a scissor-cut window */
+  const band = new Path2D(), e = FB + 4, hole = [], j = () => (r() - .5) * 6;
+  band.rect(0, 0, W, H);
+  for (let y = e; y < H - e; y += 90) hole.push([e + j(), y]);
+  for (let x = e; x < W - e; x += 90) hole.push([x, H - e + j()]);
+  for (let y = H - e; y > e; y -= 90) hole.push([W - e + j(), y]);
+  for (let x = W - e; x > e; x -= 90) hole.push([x, e + j()]);
+  hole.forEach((q, i) => i ? band.lineTo(q[0], q[1]) : band.moveTo(q[0], q[1])); band.closePath();
+  c.save(); shadow(c, 1.2); c.fillStyle = WHITE; c.fill(band, 'evenodd'); c.restore();
+  c.save(); c.clip(band, 'evenodd'); c.fillStyle = grain(c); c.fillRect(0, 0, W, H); c.restore();
+  /* holly all the way round: leaves leaning one way then the other, berries tucked between */
+  const m = FB / 2, berries = [];
+  const side = (x0, y0, x1, y1) => {
+    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.round(len / 60), a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
+    for (let i = 0; i < n; i++) {
+      const u = (i + .5) / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, up = i % 2 ? 1 : -1, off = up * 7;
+      leaf(c, x + nx * off, y + ny * off, a + up * (.42 + r() * .16), 1.75 + r() * .2, i % 3 ? '#2f8a3b' : '#1f6f33');
+      if (i % 3 === 1) berries.push([x + (x1 - x0) / n / 2, y + (y1 - y0) / n / 2]);
+    }
+  };
+  side(m + 30, m, W - m - 30, m); side(W - m, m + 30, W - m, H - m - 30); side(W - m - 30, H - m, m + 30, H - m); side(m, H - m - 30, m, m + 30);
+  [[m, m, 0], [W - m, m, 1], [W - m, H - m, 2], [m, H - m, 3]].forEach(q => {       /* a fat sprig on each corner */
+    const a = Math.PI / 4 + q[2] * Math.PI / 2;
+    [-.75, 0, .75].forEach((d, i) => leaf(c, q[0] + Math.cos(a + d) * 26, q[1] + Math.sin(a + d) * 26, a + d, 2.1, i === 1 ? '#1f6f33' : '#2f8a3b'));
+    berries.push([q[0] - Math.cos(a) * 2, q[1] - Math.sin(a) * 2, 1.35]);
+  });
+  berries.forEach((b, i) => {
+    c.save(); c.translate(b[0], b[1]); c.rotate(r() * TAU); c.scale(1.5 * (b[2] || 1), 1.5 * (b[2] || 1));
+    [[0, -6, 6], [-5, 4, 5.5], [5, 4, 5.5]].forEach((q, n) => { paper(c, snip(q[0], q[1], q[2], q[2], 8, 21 + n + i, .09), RED, .5); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(circ(q[0] - 1.6, q[1] - 1.8, 1.3)); });
+    c.restore();
+  });
+  SH = keep; return cv;
+}
+/* the sheets that open and close the clip: cut-paper words on a dark card */
+function clipCard(lines, sub, foot) {
+  const W = inner.width, H = inner.height, cv = document.createElement('canvas'), c = cv.getContext('2d'), keep = SH, cols = [RED, WHITE, GOLD];
+  cv.width = W; cv.height = H; SH = 2;
+  c.fillStyle = '#262238'; c.fillRect(0, 0, W, H); c.fillStyle = grain(c); c.fillRect(0, 0, W, H);
+  c.fillStyle = 'rgba(255,255,255,.8)';
+  for (let i = 0; i < 46; i++) { c.beginPath(); c.arc(frac(i * .618) * W, frac(i * .371 + .13) * H, 4 + i % 4 * 2, 0, TAU); c.fill(); }
+  const DISPLAY = '900 100px "Londrina Solid", "Arial Black", Impact, sans-serif';
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = DISPLAY;
+  const size = Math.min(230, ...lines.map(l => 100 * (W - 130) / c.measureText(l).width));
+  let y = H * .4 - (lines.length - 1) * size * .5, n = 0;
+  lines.forEach(l => {
+    c.font = DISPLAY.replace('100px', size + 'px');
+    let x = (W - c.measureText(l).width) / 2;
+    [...l].forEach(ch => {
+      const w = c.measureText(ch).width;
+      c.save(); c.translate(x + w / 2, y); c.rotate(rad((n * 37) % 9 - 4)); shadow(c, 1.2); c.fillStyle = cols[n % 3]; c.fillText(ch, -w / 2, 0); c.restore();
+      x += w; n++;
+    });
+    y += size * 1.02;
+  });
+  y -= size * .45;
+  c.save(); c.translate(W / 2, y); c.scale(3.4, 3.4); STK.holly.draw(c); c.restore();
+  c.textAlign = 'center'; c.fillStyle = WHITE;
+  if (sub) {
+    let fs = 78; c.font = fs + 'px ' + HAND; fs = Math.min(fs, fs * (W - 150) / c.measureText(sub).width); c.font = fs + 'px ' + HAND;
+    c.fillText(sub, W / 2, y + 190);
+  }
+  if (foot) { c.font = '46px ' + HAND; c.fillStyle = 'rgba(246,244,239,.7)'; c.fillText(foot, W / 2, H - 70); }
+  SH = keep; return cv;
+}
+function castLine() {
+  const names = dancers.map(d => (d.name || '').trim()).filter(n => n && n !== 'You');
+  return names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : names[0] || '';
+}
+function drawClip(R, t) {
+  const W = inner.width, H = inner.height;
+  drawStage(Math.max(0, t), ictx, W, H, 2);
+  ictx.setTransform(1, 0, 0, 1, 0, 0); ictx.font = '40px ' + HAND; ictx.textAlign = 'right'; ictx.textBaseline = 'alphabetic'; ictx.fillStyle = 'rgba(35,31,32,.55)'; ictx.fillText('Happy Haywardays', W - 24, H - 20);
+  /* the title sheet lifts away on the downbeat; the closing sheet drops to land on the last chord */
+  let card = null, y = 0;
+  if (t < R.introT + .5) { card = R.intro; y = -(H + 60) * ease(clamp((t - R.introT) / .45, 0, 1)); }
+  else if (t > R.endT - .4) { card = R.outro; y = -(H + 60) * (1 - ease(clamp((t - R.endT + .4) / .4, 0, 1))); }
+  if (card) { ictx.save(); SH = 2; shadow(ictx, 4); ictx.drawImage(card, 0, Math.round(y)); ictx.restore(); }
+  rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.drawImage(inner, FB, FB); rctx.drawImage(hollyFrame(), 0, 0);
+}
 let rec = null, clipUrl = '', clipFile = null;
 const recMsg = t => { $('rec-msg').textContent = t; };
 function recType() {
@@ -1229,11 +1328,16 @@ function startRec() {
   if (ac && master) { try { tap = ac.createMediaStreamDestination(); master.connect(tap); tap.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } catch (e) {} }
   let mr;
   try { mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 }); } catch (e) { recMsg('Recording would not start in this browser.'); return; }
-  const me = { mr, until: performance.now() + REC_SECS * 1000, cancel: false };
+  const cast = castLine(), endQ = Math.max(1, Math.round((REC_SECS - OUTRO) / (A.spq * 8))) * 8;   /* stop on a phrase end, near enough to the length promised */
+  const me = { mr, cancel: false, introT: A.spq * (A.spq * 4 >= 1.6 ? 4 : 8), endT: endQ * A.spq, stopT: endQ * A.spq + OUTRO,
+    intro: clipCard(['Happy', 'Haywardays'], cast ? 'starring ' + cast : 'a paper Christmas dance'),
+    outro: clipCard(['Merry', 'Christmas!'], cast ? 'from ' + cast : '', 'happyhaywardays.com') };
+  finale(endQ); drawClip(me, 0);
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   mr.onstop = () => {
     stream.getTracks().forEach(t => t.stop()); rec = null; recUI(false); lastFrame = -1;
     if (me.cancel) return;
+    if (mode === 'dance') startMusic(songKey);   /* the clip ended the carol; strike it up again for the page */
     if (!chunks.length) { recMsg('Nothing was recorded. Try again.'); return; }
     const mp4 = type.indexOf('mp4') >= 0, blob = new Blob(chunks, { type: type.split(';')[0] });
     if (clipUrl) URL.revokeObjectURL(clipUrl);
@@ -1246,7 +1350,7 @@ function startRec() {
     $('clip').hidden = false; recMsg('Done. Your video is below.');
     $('clip').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  rec = me; mr.start(); recUI(true); recMsg('Recording ' + REC_SECS + ' seconds from the top, with music even if the sound is off.');
+  rec = me; mr.start(); recUI(true); recMsg('Recording about ' + REC_SECS + ' seconds: a title, the dance and a big finish, with music even if the sound is off.');
 }
 function recUI(on) {
   $('b-rec').disabled = on; if (!on) $('b-rec').textContent = 'Record a ' + REC_SECS + '-second video';
@@ -1273,11 +1377,10 @@ function loop() {
     if (f !== lastFrame) {
       lastFrame = f;
       if (rec) {            /* while recording, draw the phone-shaped clip and show that on the sheet */
-        drawStage(f / 12, rctx, rcv.width, rcv.height, 2);
-        rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.font = '40px ' + HAND; rctx.textAlign = 'right'; rctx.textBaseline = 'alphabetic'; rctx.fillStyle = 'rgba(35,31,32,.55)'; rctx.fillText('Happy Haywardays', rcv.width - 28, rcv.height - 26);
+        drawClip(rec, f / 12);
         const W = stage.width, H = stage.height, q = Math.min(W / rcv.width, H / rcv.height);
         sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.fillStyle = '#b9b4c4'; sctx.fillRect(0, 0, W, H); sctx.drawImage(rcv, (W - rcv.width * q) / 2, (H - rcv.height * q) / 2, rcv.width * q, rcv.height * q);
-        const left = Math.ceil((rec.until - performance.now()) / 1000);
+        const left = Math.ceil(rec.stopT - clock());
         $('b-rec').textContent = 'Recording… ' + Math.max(0, left);
         if (left <= 0 && rec.mr.state === 'recording') rec.mr.stop();
       } else drawStage(f / 12, sctx, stage.width, stage.height, dpr());
