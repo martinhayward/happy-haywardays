@@ -445,12 +445,10 @@ function poseAt(beat, j) {
     const w = Math.min(1, (u - i) / .5) - 1, t = 1 + 2.9 * w * w * w + 1.9 * w * w, tc = clamp(t, 0, 1), late = tc > .3;
     p = { la: L2(a.la, b.la, t, late), ra: L2(a.ra, b.ra, t, late), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t) };
     ['rot', 'dx', 'hd'].forEach(k => { p[k] = L(a[k], b[k], t); });
-    const arc = Math.sin(Math.PI * (u - i)); /* a jump goes up and comes down inside its step; nobody hangs in the air */
+    const f = u - i, arc = f < .6 ? Math.sin(Math.PI * f / .6) : 0; /* a jump goes up, comes down and stands on the floor before the next step */
     p.jump = b.jump * arc; p.air = b.air * arc;
     p.sx = 1;
   }
-  const bounce = Math.abs(Math.sin(Math.PI * beat));
-  p.jump += 10 * bounce;
   p.hd += -clamp(p.rot, -15, 15) * .9 + (p.keep ? 0 : 7 * Math.sin(Math.PI * beat + j * 1.3)); p.hy = 5 * Math.cos(TAU * beat);
   return p;
 }
