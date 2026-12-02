@@ -248,11 +248,12 @@ function wonkyStar(cx, cy, R, r, seed) {
   return poly(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i + (g() - .5) * .22) * Math.PI / 5, q = (i % 2 ? r : R) * (1 + (g() - .5) * .16); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; }));
 }
 const LEAF = P('M-22,0 C-18,-3 -17,-9 -14,-9 C-12,-5 -9,-5 -7,-10 C-4,-5 0,-5 2,-10 C5,-5 9,-4 12,-8 C14,-4 18,-2 22,0 C18,2 14,4 12,8 C9,4 5,5 2,10 C0,5 -4,5 -7,10 C-9,5 -12,5 -14,9 C-17,9 -18,3 -22,0 Z');
-const MITT = P('M-11,-15 L11,-15 C17,-6 17,10 10,17 C4,22 -6,22 -11,16 C-13,12 -14,7 -13,2 C-18,5 -24,2 -23,-4 C-22,-9 -16,-9 -12,-9 Z');
-const HOOF_HAND = P('M-10,-15 L10,-15 L14,16 L3,18 L0,8 L-3,18 L-14,16 Z');
-const BOOT = P('M-12,-16 L9,-16 L10,-2 C18,-2 28,2 29,9 L29,13 L-12,13 Z');
-const ELF_BOOT = P('M-12,-16 L9,-16 L10,-2 C18,-3 26,0 31,6 C36,2 40,-6 34,-10 C40,-12 46,0 38,10 C34,14 26,13 20,13 L-12,13 Z');
-const HOOF = P('M-13,-14 L11,-14 L16,13 L3,13 L1,5 L-1,13 L-14,13 Z');
+const MITT = P('M-13,-16 L13,-16 C18,-6 18,10 11,17 C4,22 -6,22 -12,16 C-14,12 -15,7 -14,2 C-19,5 -25,2 -24,-4 C-23,-9 -17,-9 -13,-9 Z');
+const HOOF_HAND = P('M-13,-16 L13,-16 L16,16 L3,18 L0,13 L-3,18 L-16,16 Z');
+/* every foot is wider than the leg and wraps its rounded end, so no leg shows round the sides or underneath */
+const BOOT = P('M-15,-17 L15,-17 L15,-3 C22,-3 31,2 32,9 L32,13 L-15,13 Z');
+const ELF_BOOT = P('M-15,-17 L15,-17 L15,-3 C22,-4 29,0 33,6 C38,2 42,-6 36,-10 C42,-12 48,0 40,10 C36,14 28,13 22,13 L-15,13 Z');
+const HOOF = P('M-16,-17 L16,-17 L20,13 L3,13 L0,10 L-3,13 L-20,13 Z');
 const BELL = P('M0,-16 C4,-16 5,-13 4,-11 C12,-8 13,2 14,8 L17,12 L-17,12 L-14,8 C-13,2 -12,-8 -4,-11 C-5,-13 -4,-16 0,-16 Z');
 const BOWP = P('M0,-3 C-8,-16 -26,-18 -27,-6 C-28,4 -14,8 -3,3 L-12,22 L-4,18 L0,6 L4,18 L12,22 L3,3 C14,8 28,4 27,-6 C26,-18 8,-16 0,-3 Z');
 const GINGER = P('M0,-20 C6,-20 9,-15 8,-10 C8,-8 7,-7 6,-6 L18,-8 C22,-8 22,0 18,0 L8,1 L8,6 L13,17 C14,21 8,23 6,19 L0,9 L-6,19 C-8,23 -14,21 -13,17 L-8,6 L-8,1 L-18,0 C-22,0 -22,-8 -18,-8 L-6,-6 C-7,-7 -8,-8 -8,-10 C-9,-15 -6,-20 0,-20 Z');
@@ -674,7 +675,7 @@ function drawDancer(c, d, p, X, G, z, direct) {
   c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - p.jump); SH = z;
   legs.forEach(g => {
     strokeLimb(c, [g.h, g.k, g.f], C.leg, 28, C.stripe);
-    c.save(); c.translate(g.f[0] + g.side * 2, g.f[1] + 5); c.scale(g.side, 1); paper(c, C.foot || BOOT, C.boot, .7); c.restore();
+    c.save(); c.translate(g.f[0], g.f[1] + 5); c.scale(g.side, 1); paper(c, C.foot || BOOT, C.boot, .7); c.restore();
     const n = g.side < 0 ? 'l' : 'r'; ride(n + 'lT', g.h, g.k); ride(n + 'lS', g.k, g.f);
     if (S && d._limbs) { const fc = R.feet[g.side < 0 ? 0 : 1].c; d.stickers.forEach((s, i) => { if (d._att[i] !== n + 'f') return; c.save(); c.translate(g.f[0] + g.side * 9 - fc[0], g.f[1] + 5 - fc[1]); drawSticker(c, s, C); c.restore(); }); }
   });
