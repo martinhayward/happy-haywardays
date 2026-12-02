@@ -568,15 +568,52 @@ const MOVES = {
   sprinkler: { rate: 2, p: [125, 100, 78, 55].map((a, i) => pose([150, 130], [a, 0, 1], STAND, [22, 0], { rot: (1.5 - i) * 5, hd: (i - 1.5) * 7, dx: (i - 1.5) * 6 })) },
   flail: { rate: 4, p: both(pose([172, -45], [138, 65, 1], [32, -22], [8, 0], { hd: 16, rot: -5, jump: 10 })) },
   egyptian: { rate: 2, p: both(pose([95, 90], [95, -90, 1], [16, -14], [16, -14], { dx: -18, hd: -6 })) },
-  nod: { rate: 2, p: four(pose([42, -112, 1], [42, -112, 1], [26, -40], [10, -10], { hd: 12, hy: 13, dx: -6, rot: -3 }), pose([42, -112, 1], [42, -112, 1], [12, -14], [12, -14], { hd: -3 })) }
+  nod: { rate: 2, p: four(pose([42, -112, 1], [42, -112, 1], [26, -40], [10, -10], { hd: 12, hy: 13, dx: -6, rot: -3 }), pose([42, -112, 1], [42, -112, 1], [12, -14], [12, -14], { hd: -3 })) },
+  /* two dozen more, all with a foot on the floor */
+  pump: { rate: 2, p: [pose(ONHIP, [172, 0], [10, -10], [10, -10], { hd: -6 }), pose(ONHIP, [115, -115, 1], [24, -40], [24, -40], { hd: 6, hy: 6 })] },
+  lasso: { rate: 2, p: [60, 10, -50, -90].map((e, i) => pose(ONHIP, [160, e], [14, -14], [14, -14], { dx: i % 2 ? 8 : -8, rot: i < 2 ? 4 : -4, hd: (i - 1.5) * 5 })) },
+  swim: { rate: 2, p: both(pose([150, 20], [40, -60, 1], [20, -30], [10, -10], { rot: -6, hd: 8 })) },
+  dive: { rate: 2, p: [pose([78, -152, 1], [172, 10], STAND, STAND, { hd: 5 }), pose([78, -152, 1], [172, -20], [24, -40], [24, -40], { dx: -10, rot: -4 }), pose([78, -152, 1], [172, 10], [36, -70], [36, -70], { dx: 10, rot: 4 }), pose([78, -152, 1], [172, -20], [40, -84], [40, -84], { dx: -10, rot: -4, hy: 6 })] },
+  trolley: { rate: 1, p: four(pose([62, -62, 1], [150, 5], [4, 0], [22, 0], { rot: 6, dx: 10, hd: -10 }), pose([62, -62, 1], [62, -62, 1], [14, -18], [14, -18])) },
+  mower: { rate: 2, p: [pose([70, -30, 1], [50, -20, 1], [30, -50], [10, -6], { rot: 8, dx: 12, hd: -8, hy: 6 }), pose([70, -30, 1], [105, -145, 1], [14, -18], [20, -30], { rot: -6, dx: -8, hd: 8 })] },
+  reel: { rate: 4, p: [pose([100, -35], [62, -98, 1], [20, -28], [14, -18], { rot: -7, hd: 6 }), pose([104, -30], [48, -128, 1], [20, -28], [14, -18], { rot: -9, hd: 4 })] },
+  robot: { rate: 2, p: [pose([95, 90], [95, -90, 1], STAND, STAND, { hd: 14 }), pose([95, -90, 1], [95, -90, 1], STAND, STAND, { hd: 14, rot: 5 }), pose([95, -90, 1], [95, 90], STAND, STAND, { hd: -14 }), pose([95, 90], [95, 90], STAND, STAND, { hd: -14, rot: -5 })] },
+  monster: { rate: 1, p: both(pose([75, -15, 1], [60, -5, 1], [2, 0], [30, -10], { rot: -8, dx: -16, hd: 10 })) },
+  stir: { rate: 2, p: [pose([70, -60, 1], [30, -80, 1], [20, -30], [20, -30], { rot: -6, dx: -12 }), pose([55, -95, 1], [55, -95, 1], [24, -38], [24, -38], { hy: 5 }), pose([30, -80, 1], [70, -60, 1], [20, -30], [20, -30], { rot: 6, dx: 12 }), pose([45, -50, 1], [45, -50, 1], [16, -22], [16, -22])] },
+  hitch: { rate: 1, p: four(pose(ONHIP, [125, -120, 1], [4, 0], [20, 0], { rot: 7, dx: 12, hd: -10 }), pose(ONHIP, ONHIP, [14, -18], [14, -18])) },
+  clap: { rate: 2, p: [pose([172, 55, 1], [172, 55, 1], [10, 0], [10, 0]), pose([30, -10, 1], [30, -10, 1], [26, -44], [26, -44], { hy: 8 })] },
+  stomp: { rate: 2, p: four(pose(ONHIP, ONHIP, [4, 0], [70, -115], { rot: -5, dx: -8, hd: 8 }), pose(ONHIP, ONHIP, [20, -34], [20, -34], { hy: 8 })) },
+  heel: { rate: 2, p: both(pose([60, 70, 1], [40, -50], [2, 0], [44, -12], { rot: -4, hd: 6, dx: -6 })) },
+  sky: { rate: 1, p: both(pose([150, 5], [-140, 10, 1], [4, 0], [26, 0], { rot: -8, dx: -14, hd: 10 })) },
+  drum: { rate: 4, p: both(pose([50, -60, 1], [60, -110, 1], [22, -36], [22, -36], { hd: 10, hy: 6 })) },
+  guitar: { rate: 4, p: [pose([105, -25], [45, -82, 1], [30, -50], [6, 0], { rot: -10, hd: 14 }), pose([105, -25], [58, -112, 1], [30, -50], [6, 0], { rot: -10, hd: 8 })] },
+  shrug: { rate: 2, p: [pose([60, 70], [60, 70], STAND, STAND, { hy: -6, hd: 8 }), pose([40, 20], [40, 20], [16, -24], [16, -24], { hy: 6, hd: -8 })] },
+  skate: { rate: 1, p: both(pose([120, -30], [30, 40, 1], [44, -60], [6, -8], { rot: -12, dx: -30, hd: 10 })) },
+  pony: { rate: 2, p: both(pose([52, -82, 1], [48, -88, 1], [40, -70], [6, 0], { rot: -3, hd: 6, hy: 5 })) },
+  windmill: { rate: 2, p: [pose([170, 0], [10, 0], [12, -8], [12, -8], { rot: -8 }), pose(OUT, OUT, [18, -24], [18, -24]), pose([10, 0], [170, 0], [12, -8], [12, -8], { rot: 8 }), pose(OUT, OUT, [18, -24], [18, -24])] },
+  curtsey: { rate: 1, p: [pose(OUT, OUT, STAND, STAND), pose([40, -100, 1], [60, 20], [20, -30], [20, -30], { hy: 18, hd: 10 }), pose(OUT, OUT, STAND, STAND), pose([60, 20], [40, -100, 1], [20, -30], [20, -30], { hy: 18, hd: -10 })] },
+  crab: { rate: 2, p: both(pose([120, -50], [120, 50], [44, -70], [30, -50], { dx: -34, rot: -3, hd: 6 })) },
+  cheer: { rate: 2, p: [pose([150, 0], [150, 0], [26, 0], [26, 0]), pose([60, -130, 1], [60, -130, 1], [14, -20], [14, -20], { hy: 6 }), pose([150, 0], [40, 0], [26, 0], [26, 0], { rot: 6, hd: -8 }), pose([60, -130, 1], [60, -130, 1], [14, -20], [14, -20], { hy: 6 }), pose([40, 0], [150, 0], [26, 0], [26, 0], { rot: -6, hd: 8 }), pose([60, -130, 1], [60, -130, 1], [14, -20], [14, -20], { hy: 6 })] }
 };
-const SOLO = ['chicken', 'sway', 'tiptoe', 'kick', 'wiggle', 'disco', 'hula', 'run', 'knees', 'dab', 'nod', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
-const TOGETHER = ['jacks', 'chicken', 'cancan', 'jig', 'nod', 'wiggle'];
+const SOLO = ['chicken', 'sway', 'tiptoe', 'kick', 'wiggle', 'disco', 'hula', 'run', 'knees', 'dab', 'nod', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof',
+  'pump', 'lasso', 'swim', 'dive', 'trolley', 'mower', 'reel', 'robot', 'monster', 'stir', 'hitch', 'clap', 'stomp', 'heel', 'sky', 'drum', 'guitar', 'shrug', 'skate', 'pony', 'windmill', 'curtsey', 'crab', 'cheer'];
+const TOGETHER = ['jacks', 'chicken', 'cancan', 'jig', 'nod', 'wiggle', 'clap', 'stomp', 'robot', 'cheer', 'windmill'];
+/* moves come up in a shuffled order, reshuffled every time round and different for every dancer and every dance */
+let danceSeed = 1;
+const orders = {};
+function pick(list, n, j, tag) {
+  const len = list.length, lap = Math.floor(n / len), key = tag + j + '_' + lap;
+  let o = orders[key];
+  if (!o) { const r = rng(danceSeed + j * 977 + lap * 131 + (tag === 't' ? 7 : 0)); o = list.map((_, i) => i); for (let i = len - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)), t = o[i]; o[i] = o[k]; o[k] = t; } orders[key] = o; }
+  return list[o[n % len]];
+}
 const isTogether = beat => Math.floor(beat / 4) % 4 === 3;
 const L = (a, b, t) => a + (b - a) * t, L2 = (a, b, t, late) => [L(a[0], b[0], t), L(a[1], b[1], t), (late ? b : a)[2] || 0];
 function poseAt(beat, j) {
   const bar = Math.floor(beat / 4);
-  const m = MOVES[bar % 4 === 3 ? TOGETHER[(bar >> 2) % TOGETHER.length] : SOLO[(bar + j * 4) % SOLO.length]];
+  return poseFor(MOVES[bar % 4 === 3 ? pick(TOGETHER, bar >> 2, 0, 't') : pick(SOLO, bar - (bar >> 2), j, 's')], beat, j);
+}
+function poseFor(m, beat, j) {
   let p;
   if (m.fn) p = m.fn(beat);
   else {
@@ -1138,7 +1175,7 @@ const go = $('go');
 function setMode(m) {
   mode = m; $('bench').hidden = m !== 'make'; $('floor').hidden = m !== 'dance';
   go.textContent = m === 'make' ? (dancers.length > 1 ? 'Make them dance' : 'Make me dance') : 'Back to the scissors';
-  if (m === 'dance') { sel = -1; danceStart = performance.now() / 1000; dancers.forEach(d => { d._feet = null; d._poops = null; d._nextPoop = 0; }); sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
+  if (m === 'dance') { sel = -1; danceStart = performance.now() / 1000; danceSeed = Math.floor(Math.random() * 1e6); Object.keys(orders).forEach(k => delete orders[k]); dancers.forEach(d => { d._feet = null; d._poops = null; d._nextPoop = 0; }); sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
   else { stopMusic(); sizeCanvas(edit); editDirty = true; }
   renderCast();
 }
