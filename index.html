@@ -909,7 +909,7 @@ function drawEdit() {
   E.z = z; E.X = W / 2; E.G = H / 2 + 285 * z;
   E.sole = drawDancer(c, d, REST, E.X, E.G, z, true);
   const att = attachments(d), loose = att.filter(a => !a).length;
-  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : 'Drag a decoration to move it. Tap one to resize it with the slider or peel it off.';
+  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : FINGERS ? 'Drag a decoration to move it. Pinch with two fingers to resize or turn it, or tap it and use the slider.' : 'Drag a decoration to move it. Tap one to resize it with the slider or peel it off.';
   if ($('hint').textContent !== note) $('hint').textContent = note;
   c.save(); c.translate(E.X, E.G); c.scale(z, z); c.translate(0, -E.sole); c.strokeStyle = RED; c.lineWidth = 2; c.setLineDash([2, 5]);
   d.stickers.forEach((q, i) => { if (!att[i]) ring(c, q); });
@@ -922,6 +922,7 @@ function drawEdit() {
     c.restore();
   }
 }
+const FINGERS = matchMedia('(pointer: coarse)').matches;   /* a touch screen, where two fingers can pinch */
 function toLocal(e) {
   const r = edit.getBoundingClientRect();
   return [((e.clientX - r.left) * edit.width / r.width - E.X) / E.z, ((e.clientY - r.top) * edit.height / r.height - E.G) / E.z + E.sole];
@@ -935,33 +936,64 @@ function syncSel() {
 function touch() { cur()._dirty = true; editDirty = true; syncSel(); }
 function resize(to) { const q = cur().stickers[sel]; if (!q) return; q.z = +clamp(to, .4, 3).toFixed(2); touch(); save(); }
 let drag = null;
+/* Two fingers on the sheet pinch the chosen decoration bigger or smaller and twist it round; with nothing chosen they
+   zoom the face. A lone tap on bare paper still lets go of the chosen decoration, but only once the finger lifts,
+   so the first finger of a pinch does not drop it. */
+const pts = new Map();
+let pinch = null, letGo = null;
+const span = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
 edit.addEventListener('pointerdown', e => {
-  const [x, y] = toLocal(e), d = cur();
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  try { edit.setPointerCapture(e.pointerId); } catch (err) {}
+  if (pts.size > 2) return;
+  const d = cur();
+  if (pts.size === 2) {
+    const q = d.stickers[sel], g = span();
+    letGo = null; drag = null;
+    pinch = q ? { t: 's', d: g.d, a: g.a, z: q.z || 1, r: q.r || 0 } : d.img ? { t: 'f', d: g.d, pz: d.pz } : null;
+    return;
+  }
+  const [x, y] = toLocal(e);
   let hit = -1;
   for (let i = d.stickers.length - 1; i >= 0; i--) if (hitSticker(d.stickers[i], x, y)) { hit = i; break; }
-  drag = null;
+  drag = null; letGo = null;
   if (hit >= 0) {
     const s = d.stickers.splice(hit, 1)[0]; d.stickers.push(s); sel = d.stickers.length - 1;
     drag = { t: 's', ox: x - s.x, oy: y - s.y };
   } else {
-    sel = -1;
+    if (sel >= 0) letGo = [e.clientX, e.clientY];
     if (d.img && inFace(d, x, y)) drag = { t: 'f', x, y };
   }
-  if (drag) { edit.setPointerCapture(e.pointerId); edit.style.cursor = 'grabbing'; }
+  if (drag) edit.style.cursor = 'grabbing';
   touch();
 });
 edit.addEventListener('pointermove', e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+  const d = cur();
+  if (pinch) {
+    if (pts.size < 2) return;
+    const g = span(), q = d.stickers[sel];
+    if (pinch.t === 's' && q) { q.z = +clamp(pinch.z * g.d / pinch.d, .4, 3).toFixed(2); if (!STK[q.k].wide) q.r = +(pinch.r + g.a - pinch.a).toFixed(3); }
+    else if (pinch.t === 'f') { d.pz = clamp(pinch.pz * g.d / pinch.d, 1, 6); $('f-zoom').value = d.pz; }
+    touch(); return;
+  }
   if (!drag) return;
-  const [x, y] = toLocal(e), d = cur();
+  const [x, y] = toLocal(e);
   if (drag.t === 's') { const s = d.stickers[sel]; s.x = Math.round(clamp(x - drag.ox, -235, 235)); s.y = Math.round(clamp(y - drag.oy, -305, 268)); }
   else {
+    if (letGo && Math.hypot(e.clientX - letGo[0], e.clientY - letGo[1]) > 8) { sel = -1; letGo = null; }   /* really dragging the face */
     const F = COST[d.costume].face, sc = Math.max(2 * F.rx / d.iw, 2 * F.ry / d.ih) * d.pz;
     d.fx = clamp(d.fx - (x - drag.x) / (d.iw * sc), 0, 1); d.fy = clamp(d.fy - (y - drag.y) / (d.ih * sc), 0, 1);
     drag.x = x; drag.y = y;
   }
   touch();
 });
-const endDrag = () => { if (drag) { drag = null; edit.style.cursor = ''; save(); } };
+const endDrag = e => {
+  pts.delete(e.pointerId);
+  if (pinch) { if (pts.size < 2) { pinch = null; save(); } return; }
+  if (letGo) { letGo = null; sel = -1; touch(); }
+  if (drag) { drag = null; edit.style.cursor = ''; save(); }
+};
 edit.addEventListener('pointerup', endDrag); edit.addEventListener('pointercancel', endDrag);
 edit.addEventListener('wheel', e => {
   const d = cur(), [x, y] = toLocal(e), q = d.stickers[sel];
