@@ -456,10 +456,36 @@ const REST = pose([105, 10], [105, 10], [5, 0], [5, 0]);
 const ONHIP = [55, -100, 1], UP = [165, 10], OUT = [95, 0], STAND = [8, 0], WIDE = [38, 0], SQUAT = [34, -62];
 const crouch = pose(ONHIP, ONHIP, SQUAT, SQUAT);
 const ease = u => u * u * (3 - 2 * u);
+function mix(a, b, t) {
+  const p = { la: L2(a.la, b.la, t, t > .3), ra: L2(a.ra, b.ra, t, t > .3), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t), sx: 1 };
+  ['rot', 'dx', 'hd', 'hy', 'jump', 'air'].forEach(k => { p[k] = L(a[k], b[k], t); });
+  return p;
+}
+/* a move written as timed key poses over len beats; air = [from, to, height] is the stretch spent off the floor */
+const timeline = (len, keys, air) => beat => {
+  const u = beat % len; let i = keys.length - 1; while (i > 0 && keys[i][0] > u) i--;
+  const k = keys[i], prev = keys[(i - 1 + keys.length) % keys.length], next = i + 1 < keys.length ? keys[i + 1][0] : len;
+  const p = mix(prev[1], k[1], ease(clamp((u - k[0]) / Math.min(.3, next - k[0]), 0, 1)));
+  if (air && u >= air[0] && u < air[1]) { const f = (u - air[0]) / (air[1] - air[0]); p.jump = air[2] * 4 * f * (1 - f); p.air = 1; }
+  return p;
+};
 /* hd tilts the head, air lifts both feet off the floor. Nothing ever scales: paper keeps its shape */
 const MOVES = {
   sway: { rate: 1, p: both(pose([170, 20], [75, -50, 1], [2, 0], [22, 0], { rot: -11, dx: -24, hd: 8 })) },
-  jacks: { rate: 1, p: [pose(UP, UP, WIDE, WIDE, { jump: 62, air: 1 }), pose([30, 10, 1], [30, 10, 1], [14, -28], [14, -28])] },
+  /* one clumsy standing jump: wind up, heave, tuck one knee, reach for the floor, land heavy, wobble, recover */
+  jacks: { fn: timeline(4, [
+    [0, pose([28, 8, 1], [28, 8, 1], STAND, STAND)],
+    [.5, pose([15, -25], [15, -25], [30, -58], [30, -58], { hy: 8 })],
+    [1, pose([-10, -20], [-10, -20], [38, -74], [38, -74], { hy: 12, hd: 4 })],
+    [1.35, pose([120, 0], [110, 10], [4, 0], [8, 0])],
+    [1.5, pose([165, 0], [150, 25], [4, 0], [8, 0], { hd: -6 })],
+    [1.75, pose([170, -25], [135, 45], [52, -98], [16, -42], { rot: -7, hd: 10 })],
+    [2.1, pose([130, -50], [100, 60], [10, 0], [16, -8], { rot: 4, hd: -8 })],
+    [2.3, pose([100, 20], [82, -10], [42, -84], [36, -70], { rot: 6, hy: 10 })],
+    [2.8, pose([125, -30], [60, 30], [30, -52], [26, -46], { rot: -7, dx: -8, hd: 8 })],
+    [3.2, pose([70, 25], [112, -20], [24, -40], [28, -50], { rot: 5, dx: 6, hd: -6 })],
+    [3.6, pose([30, 10, 1], [30, 10, 1], STAND, STAND)]
+  ], [1.5, 2.3, 100]) },
   kick: { rate: 1, p: four(pose([150, 10], ONHIP, [0, 0], [108, -6], { rot: -9, dx: -12, hd: 10, jump: 8 }), crouch) },
   twist: { rate: 2, p: both(pose([85, 85], [85, -75, 1], [40, -70], [24, -44], { rot: -10, dx: -18, hd: 12 })) },
   disco: { rate: 1, p: four(pose(ONHIP, [158, 6], [2, 0], [30, 0], { rot: 8, dx: 16, hd: -12 }), pose([45, -30, 1], [45, -30, 1], SQUAT, SQUAT)) },
@@ -507,11 +533,31 @@ function poseAt(beat, j) {
   p.hd = clamp(p.hd - clamp(p.rot, -15, 15) * .9 + 5 * Math.sin(Math.PI * beat + j * 1.3), -20, 20); p.hy = (p.hy || 0) + 4 * Math.cos(TAU * beat);
   return p;
 }
+/* A foot on the floor stays exactly where it was put down. The hips move above it and the leg bends to reach;
+   when the body has travelled too far for that, the foot is picked up and set down again as a visible step. */
+const THIGH = 76, SHIN = 74, STRIDE = 44;
+function plantFeet(d, legs, sole, p) {
+  const st = d._feet || (d._feet = [{ on: 0, x: 0 }, { on: 0, x: 0 }]), floor = sole - 18, flying = p.jump > 2 || p.air > .05;
+  legs.forEach((g, n) => {
+    const s = st[n];
+    if (flying || g.f[1] < floor - 7) { s.on = 0; return; }
+    let tx, ty = floor;
+    if (!s.on) { s.on = 1; s.x = g.f[0]; tx = s.x; }
+    else if (Math.abs(g.f[0] - s.x) > STRIDE || Math.hypot(s.x - g.h[0], floor - g.h[1]) > THIGH + SHIN - 1) { tx = (s.x + g.f[0]) / 2; ty = floor - 16; s.x = g.f[0]; }
+    else tx = s.x;
+    const dx = tx - g.h[0], dy = ty - g.h[1], dist = Math.min(Math.hypot(dx, dy), THIGH + SHIN - .5) || 1, base = Math.atan2(dy, dx);
+    const a = Math.acos(clamp((THIGH * THIGH + dist * dist - SHIN * SHIN) / (2 * THIGH * dist), -1, 1));
+    const k1 = [g.h[0] + Math.cos(base + a) * THIGH, g.h[1] + Math.sin(base + a) * THIGH], k2 = [g.h[0] + Math.cos(base - a) * THIGH, g.h[1] + Math.sin(base - a) * THIGH];
+    g.k = g.side * k1[0] > g.side * k2[0] ? k1 : k2;
+    g.f = [g.h[0] + Math.cos(base) * dist, g.h[1] + Math.sin(base) * dist];
+  });
+}
 /* draws one dancer standing on the point (X, G); returns the paper-unit height of the sole so pointers can be mapped back */
 function drawDancer(c, d, p, X, G, z, direct) {
   const C = COST[d.costume], hip = C.hip || HIP0;
   const legs = [-1, 1].map(side => { const a = side < 0 ? p.ll : p.rl, h = [side * hip.x + p.dx, hip.y], k = seg(h, rad(a[0]), 76, side), f = seg(k, rad(a[0] + a[1]), 74, side); return { side, h, k, f }; });
   const sole = L(Math.max(legs[0].f[1], legs[1].f[1]) + 18, hip.y + 168, p.air || 0);
+  if (!direct) plantFeet(d, legs, sole, p);
   c.save(); c.fillStyle = 'rgba(40,30,60,.17)'; c.beginPath(); c.ellipse(X + p.dx * z, G + 3 * z, Math.max(30, 120 - p.jump * .6) * z, 11 * z, 0, 0, TAU); c.fill(); c.restore();
   c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - p.jump); SH = z;
   legs.forEach(g => {
@@ -934,7 +980,7 @@ const go = $('go');
 function setMode(m) {
   mode = m; $('bench').hidden = m !== 'make'; $('floor').hidden = m !== 'dance';
   go.textContent = m === 'make' ? (dancers.length > 1 ? 'Make them dance' : 'Make me dance') : 'Back to the scissors';
-  if (m === 'dance') { sel = -1; sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
+  if (m === 'dance') { sel = -1; dancers.forEach(d => { d._feet = null; }); sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
   else { stopMusic(); sizeCanvas(edit); editDirty = true; }
   renderCast();
 }
