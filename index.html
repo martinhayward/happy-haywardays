@@ -1304,17 +1304,20 @@ function clipCard(lines, sub, foot, poster) {
     y += size * 1.02;
   });
   y -= size * .45;
+  /* each sheet scatters its own snow: every flake has its own place, depth, sway and speed, so no rows or repeats show */
+  const fr = rng(poster ? 1225 : 2512), flakes = Array.from({ length: 54 }, () => ({ x: fr(), y: fr(), z: fr(), ph: fr() * TAU, sw: .5 + fr() * 1.1 }));
   const N = glyphs.length, t0 = poster ? 0 : .22, step = .055, tHolly = poster ? .25 : t0 + N * step + .05, tSub = tHolly + .2, tFoot = tSub + .35;
   let subFs = 78, subW = 0;
   if (sub) { c.font = subFs + 'px ' + HAND; subFs = Math.min(subFs, subFs * (W - 150) / c.measureText(sub).width); c.font = subFs + 'px ' + HAND; subW = c.measureText(sub).width; }
   return (u, spb) => {
     const keep = SH, wave = u / spb; SH = 2;
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(bg, 0, 0);
-    c.fillStyle = 'rgba(255,255,255,.8)';
-    for (let i = 0; i < 46; i++) {
-      const sx = frac(i * .618) * W + Math.sin(u * .9 + i) * 14, sy = frac(i * .371 + .13 + u * (.045 + (i % 5) * .013)) * (H + 40) - 20;
-      c.beginPath(); c.arc(sx, sy, 4 + i % 4 * 2, 0, TAU); c.fill();
-    }
+    c.fillStyle = '#fff';
+    flakes.forEach(f => {                       /* near flakes are bigger, brighter and fall faster */
+      const sx = f.x * W + Math.sin(u * f.sw + f.ph) * 22 * f.z, sy = frac(f.y + u * (.03 + .07 * f.z)) * (H + 60) - 30;
+      c.globalAlpha = .45 + .5 * f.z; c.beginPath(); c.arc(sx, sy, 2.5 + 8 * f.z * f.z, 0, TAU); c.fill();
+    });
+    c.globalAlpha = 1;
     c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = font;
     glyphs.forEach((g, n) => {
       const a = poster ? 1 : popIn((u - t0 - n * step) / .3);
