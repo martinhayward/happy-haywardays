@@ -267,6 +267,7 @@ function wonkyStar(cx, cy, R, r, seed) {
 }
 const LEAF = P('M-22,0 C-18,-3 -17,-9 -14,-9 C-12,-5 -9,-5 -7,-10 C-4,-5 0,-5 2,-10 C5,-5 9,-4 12,-8 C14,-4 18,-2 22,0 C18,2 14,4 12,8 C9,4 5,5 2,10 C0,5 -4,5 -7,10 C-9,5 -12,5 -14,9 C-17,9 -18,3 -22,0 Z');
 const MITT = P('M-13,-16 L13,-16 C18,-6 18,10 11,17 C4,22 -6,22 -12,16 C-14,12 -15,7 -14,2 C-19,5 -25,2 -24,-4 C-23,-9 -17,-9 -13,-9 Z');
+const TWIG = P('M-5,-16 L5,-16 L5,2 L14,12 L10,15 L2,8 L2,22 L-3,22 L-3,8 L-11,14 L-14,10 L-5,2 Z');
 const HOOF_HAND = P('M-13,-16 L13,-16 L16,16 L3,18 L0,13 L-3,18 L-16,16 Z');
 /* every foot is wider than the leg and wraps its rounded end, so no leg shows round the sides or underneath */
 const BOOT = P('M-15,-17 L15,-17 L15,-3 C22,-3 31,2 32,9 L32,13 L-15,13 Z');
@@ -371,13 +372,26 @@ const COST = {
       c.save(); c.translate(0, -180); bow(c, 1.9, '#c22825'); c.restore();
     }
   },
-  star: {
-    name: 'Star', face: { x: 0, y: -48, rx: 33, ry: 41 }, sh: { x: 50, y: -56 }, hip: { x: 30, y: 38 }, sleeve: '#27306b', mitt: WHITE, leg: '#27306b', boot: GOLD,
-    shape: wonkyStar(0, -50, 178, 84, 2),
-    draw(c) { paper(c, this.shape, GOLD); paper(c, wonkyStar(0, -50, 112, 58, 6), '#f7d95a', 0); }
+  snowman: {
+    name: 'Snowman', headOver: 1, drops: 'snow', face: { x: 0, y: -195, rx: 33, ry: 41 }, sh: { x: 56, y: -105 }, sleeve: '#6b4a2b', armW: 10, hand: TWIG, mitt: '#6b4a2b', leg: INK, boot: INK,
+    shape: (() => { const q = new Path2D(); q.addPath(snip(0, 36, 114, 110, 30, 71, .02)); q.addPath(snip(0, -92, 76, 72, 26, 72, .025)); return q; })(),
+    draw(c) {
+      const lo = snip(0, 36, 114, 110, 30, 71, .02), up = snip(0, -92, 76, 72, 26, 72, .025);
+      paper(c, lo, WHITE); c.save(); c.clip(lo); paper(c, snip(26, 80, 104, 84, 18, 74, .03), '#e3e8ef', 0); c.restore();
+      paper(c, up, WHITE); c.save(); c.clip(up); paper(c, snip(18, -62, 68, 52, 16, 75, .03), '#e3e8ef', 0); c.restore();
+    },
+    under(c) { paper(c, snip(0, -193, 52, 54, 24, 73, .025), WHITE, .7); },
+    over(c) {
+      paper(c, poly([[22, -138], [42, -136], [50, -104], [42, -108], [36, -100], [30, -106]]), '#c22825', .5);
+      paper(c, poly([[-47, -153], [47, -151], [45, -131], [-45, -134]]), RED, .6);
+      c.fillStyle = WHITE; [-30, -10, 10, 30].forEach(x => c.fill(poly([[x - 3, -152], [x + 3, -152], [x + 2, -133], [x - 4, -133]])));
+      paper(c, poly([[-30, -286], [31, -283], [28, -228], [-27, -230]]), INK, .7);
+      paper(c, poly([[-29, -246], [29, -244], [28, -231], [-28, -233]]), RED, 0);
+      paper(c, poly([[-47, -233], [48, -230], [46, -221], [-46, -224]]), INK, .6);
+    }
   },
   reindeer: {
-    name: 'Reindeer', headOver: 1, face: { x: 0, y: -185, rx: 33, ry: 41 }, sh: { x: 78, y: -85 }, sleeve: '#8a5a35', mitt: '#3a2415', leg: '#8a5a35', boot: '#3a2415', foot: HOOF, hand: HOOF_HAND,
+    name: 'Reindeer', headOver: 1, drops: 'poop', face: { x: 0, y: -185, rx: 33, ry: 41 }, sh: { x: 78, y: -85 }, sleeve: '#8a5a35', mitt: '#3a2415', leg: '#8a5a35', boot: '#3a2415', foot: HOOF, hand: HOOF_HAND,
     shape: P('M0,-150 C52,-150 78,-104 84,-52 C92,6 118,52 104,92 C92,124 46,122 0,120 C-46,122 -92,124 -104,92 C-118,52 -92,6 -84,-52 C-78,-104 -52,-150 0,-150 Z'),
     draw(c) {
       paper(c, ell(-104, 62, 20, 14, -.5), '#f3ead8', .6);
@@ -439,6 +453,8 @@ const STK = {
   cookie: { n: 'gingerbread man', r: 21, draw: c => { paper(c, GINGER, '#b5742f', .7); c.fillStyle = WHITE; [[-3, -13], [3, -13], [0, -2], [0, 4]].forEach(q => c.fill(circ(q[0], q[1], 1.9))); } },
   patch: { n: 'patch', r: 18, draw: c => { paper(c, rect(-13, -13, 26, 26), '#f2d21b', .6); line(c, () => c.rect(-9, -9, 18, 18), INK, 1.5, 0, [4, 3]); } },
   nose: { n: 'red nose', r: 16, draw: c => { paper(c, snip(0, 0, 15, 13, 12, 41, .05), RED, .7); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(snip(-5, -5, 4, 3, 6, 42, .1)); } },
+  coal: { n: 'lump of coal', r: 12, draw: c => paper(c, snip(0, 0, 10, 9, 7, 51, .18), '#2a2730', .6) },
+  carrot: { n: 'carrot nose', r: 20, draw: c => { paper(c, P('M-18,-6 L20,0 L-18,7 C-21,3 -21,-3 -18,-6 Z'), '#f08a24', .7); line(c, () => { c.moveTo(-10, -4); c.lineTo(-9, 1); c.moveTo(-1, -2); c.lineTo(0, 2); }, '#c96c12', 1.5, 0); } },
   heart: { n: 'heart', r: 17, draw: c => paper(c, P('M0,14 C-24,-4 -13,-20 0,-8 C13,-20 24,-4 0,14 Z'), '#c22825', .7) },
   flake: { n: 'snowflake', r: 18, draw: c => line(c, () => { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.moveTo(Math.cos(a) * 17, Math.sin(a) * 17); c.lineTo(-Math.cos(a) * 17, -Math.sin(a) * 17); } }, WHITE, 4.5) },
   sparkle: { n: 'sparkle', r: 19, draw: c => paper(c, sparklePath, WHITE, .7) },
@@ -464,7 +480,7 @@ const KIT = {
   elf: ['bell', 'cane', 'btnGold', 'pompom', 'patch', 'heart', 'star'],
   pudding: ['cherry', 'currant', 'cream', 'orange', 'holly', 'flame', 'snow'],
   present: ['tag', 'bow', 'curl', 'stamp', 'dotW', 'red', 'heart'],
-  star: ['sparkle', 'sequin', 'sequinP', 'flake', 'snow', 'heart'],
+  snowman: ['coal', 'carrot', 'btnGold', 'holly', 'bow', 'heart', 'sequin'],
   reindeer: ['nose', 'bell', 'holly', 'dotW', 'snow', 'star', 'heart']
 };
 const BAND_Y = { tree: 34, bauble: -30 };
@@ -739,7 +755,7 @@ function drawDancer(c, d, p, X, G, z, direct) {
     const a = side < 0 ? p.la : p.ra;
     if (!!a[2] !== front) return;
     const s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
-    strokeLimb(c, [s0, e, h], C.sleeve, 24);
+    strokeLimb(c, [s0, e, h], C.sleeve, C.armW || 24);
     c.save(); c.translate(h[0], h[1]); const turn = Math.atan2(h[1] - e[1], h[0] - e[0]) - Math.PI / 2;
     /* pick the left- or right-handed cut-out so the thumb is always on the upper side of the hand, or towards the body when the arm is straight up or down */
     c.rotate(turn); c.scale(Math.sin(turn) + .3 * side * Math.cos(turn) >= 0 ? 1 : -1, 1); paper(c, C.hand || MITT, C.mitt, .7); c.restore();
@@ -1150,15 +1166,16 @@ function drawStage(t, c, W, H, k) {
     const row = Math.floor(j / best.cols), inRow = row === best.rows - 1 ? n - row * best.cols : best.cols, col = j - row * best.cols;
     const X = W / 2 + (col - (inRow - 1) / 2) * 330 * best.s, G = (row + 1) * H / best.rows - 54 * best.s, z = best.s * SIZE[d.size || 0];
     const P = poseAt(beat, j), nowS = performance.now() / 1000;
-    if (d.costume === 'reindeer') {
+    const drops = COST[d.costume].drops;      /* what this outfit leaves behind as it dances, if anything */
+    if (drops) {
       const list = d._poops || (d._poops = []);
       if (nowS > (d._nextPoop || (d._nextPoop = nowS + 1 + Math.random() * 2))) {
         list.push({ x: P.dx - 18 + Math.random() * 36, t0: nowS, r: Math.random() * .8 - .4, v: Math.floor(Math.random() * 3) }); if (list.length > 14) list.shift();
-        d._nextPoop = nowS + 1.2 + Math.random() * 3.6; plop();
+        d._nextPoop = nowS + 1.2 + Math.random() * 3.6; if (drops === 'poop') plop();
       }
       list.forEach(o => {
         const age = Math.floor((nowS - o.t0) * 12) / 12, y = Math.min(-4, -150 + .5 * 1500 * age * age);
-        c.save(); c.translate(X + o.x * z, G + y * z); c.scale(z, z); c.rotate(y < -4 ? o.r + age * 3 : o.r); SH = z; drawPoop(c, o.v); c.restore();
+        c.save(); c.translate(X + o.x * z, G + y * z); c.scale(z, z); c.rotate(y < -4 ? o.r + age * 3 : o.r); SH = z; if (drops === 'poop') drawPoop(c, o.v); else paper(c, snip(0, -8, 10 - o.v, 9 - o.v, 9, 61 + o.v, .1), WHITE, .6); c.restore();
       });
     } else d._poops = null;
     drawDancer(c, d, P, X, G, z, false);
