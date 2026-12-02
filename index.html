@@ -298,8 +298,6 @@ const COST = {
     name: 'Tree', face: { x: 0, y: -158, rx: 33, ry: 42 }, sh: { x: 58, y: -70 }, sleeve: INK, mitt: RED, leg: INK, boot: INK,
     shape: P('M0,-262 L92,-108 Q70,-100 52,-112 L132,6 Q108,14 86,2 L176,124 Q90,150 0,140 Q-90,150 -176,124 L-86,2 Q-108,14 -132,6 L-52,-112 Q-70,-100 -92,-108 Z'),
     draw(c) {
-      at(c, -36, -232, -.5, () => paper(c, rect(-7, -24, 14, 44), WHITE, .6));
-      at(c, 36, -232, .5, () => paper(c, rect(-7, -24, 14, 44), WHITE, .6));
       paper(c, this.shape, '#1f9a94');
       c.save(); c.strokeStyle = '#74d3cb'; c.lineWidth = 2.5; c.stroke(this.shape); c.restore();
     }
@@ -614,7 +612,8 @@ const MOVES = {
   heel: { rate: 2, p: both(pose([60, 70, 1], [40, -50], [2, 0], [44, -12], { rot: -4, hd: 6, dx: -6 })) },
   sky: { rate: 1, p: both(pose([150, 5], [-140, 10, 1], [4, 0], [26, 0], { rot: -8, dx: -14, hd: 10 })) },
   drum: { rate: 4, p: both(pose([50, -60, 1], [60, -110, 1], [22, -36], [22, -36], { hd: 10, hy: 6 })) },
-  guitar: { rate: 4, p: [pose([105, -25], [45, -82, 1], [30, -50], [6, 0], { rot: -10, hd: 14 }), pose([105, -25], [58, -112, 1], [30, -50], [6, 0], { rot: -10, hd: 8 })] },
+  /* neck hand held out and up with the elbow below it; the other hand strums across the belly */
+  guitar: { rate: 4, p: [pose([80, 55, 1], [45, -82, 1], [30, -50], [6, 0], { rot: -8, hd: 14 }), pose([84, 50, 1], [58, -112, 1], [30, -50], [6, 0], { rot: -8, hd: 8 })] },
   shrug: { rate: 2, p: [pose([60, 70], [60, 70], STAND, STAND, { hy: -6, hd: 8 }), pose([40, 20], [40, 20], [16, -24], [16, -24], { hy: 6, hd: -8 })] },
   skate: { rate: 1, p: both(pose([120, -30], [30, 40, 1], [44, -60], [6, -8], { rot: -12, dx: -30, hd: 10 })) },
   pony: { rate: 2, p: both(pose([52, -82, 1], [48, -88, 1], [40, -70], [6, 0], { rot: -3, hd: 6, hy: 5 })) },
