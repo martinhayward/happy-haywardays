@@ -236,6 +236,41 @@ const blobs = list => { const p = new Path2D(); list.forEach(b => { p.moveTo(b[0
 const starPath = (cx, cy, R, r) => poly(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; }));
 function at(c, x, y, a, fn) { c.save(); c.translate(x, y); c.rotate(a); fn(); c.restore(); }
 
+/* ---------- hand-cut shapes: nothing here is a compass circle or a ruler box ---------- */
+/* a round-ish piece cut with scissors: short straight snips, never quite even */
+function snip(cx, cy, rx, ry, n = 26, seed = 1, wob = .035) {
+  const r = rng(seed * 7919), pts = [];
+  for (let i = 0; i < n; i++) { const a = (i + (r() - .5) * .5) / n * TAU, q = 1 + (r() - .5) * 2 * wob; pts.push([cx + Math.cos(a) * rx * q, cy + Math.sin(a) * ry * q]); }
+  return poly(pts);
+}
+function wonkyStar(cx, cy, R, r, seed) {
+  const g = rng(seed * 104729);
+  return poly(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i + (g() - .5) * .22) * Math.PI / 5, q = (i % 2 ? r : R) * (1 + (g() - .5) * .16); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; }));
+}
+const LEAF = P('M-22,0 C-18,-3 -17,-9 -14,-9 C-12,-5 -9,-5 -7,-10 C-4,-5 0,-5 2,-10 C5,-5 9,-4 12,-8 C14,-4 18,-2 22,0 C18,2 14,4 12,8 C9,4 5,5 2,10 C0,5 -4,5 -7,10 C-9,5 -12,5 -14,9 C-17,9 -18,3 -22,0 Z');
+const MITT = P('M-11,-15 L11,-15 C17,-6 17,10 10,17 C4,22 -6,22 -11,16 C-13,12 -14,7 -13,2 C-18,5 -24,2 -23,-4 C-22,-9 -16,-9 -12,-9 Z');
+const HOOF_HAND = P('M-10,-15 L10,-15 L14,16 L3,18 L0,8 L-3,18 L-14,16 Z');
+const BOOT = P('M-12,-16 L9,-16 L10,-2 C18,-2 28,2 29,9 L29,13 L-12,13 Z');
+const ELF_BOOT = P('M-12,-16 L9,-16 L10,-2 C18,-3 26,0 31,6 C36,2 40,-6 34,-10 C40,-12 46,0 38,10 C34,14 26,13 20,13 L-12,13 Z');
+const HOOF = P('M-13,-14 L11,-14 L16,13 L3,13 L1,5 L-1,13 L-14,13 Z');
+const BELL = P('M0,-16 C4,-16 5,-13 4,-11 C12,-8 13,2 14,8 L17,12 L-17,12 L-14,8 C-13,2 -12,-8 -4,-11 C-5,-13 -4,-16 0,-16 Z');
+const BOWP = P('M0,-3 C-8,-16 -26,-18 -27,-6 C-28,4 -14,8 -3,3 L-12,22 L-4,18 L0,6 L4,18 L12,22 L3,3 C14,8 28,4 27,-6 C26,-18 8,-16 0,-3 Z');
+const GINGER = P('M0,-20 C6,-20 9,-15 8,-10 C8,-8 7,-7 6,-6 L18,-8 C22,-8 22,0 18,0 L8,1 L8,6 L13,17 C14,21 8,23 6,19 L0,9 L-6,19 C-8,23 -14,21 -13,17 L-8,6 L-8,1 L-18,0 C-22,0 -22,-8 -18,-8 L-6,-6 C-7,-7 -8,-8 -8,-10 C-9,-15 -6,-20 0,-20 Z');
+const DOLLOP = P('M-20,10 C-24,2 -16,-4 -10,-2 C-14,-10 -4,-16 2,-11 C2,-18 12,-20 12,-13 C20,-12 22,-2 15,0 C24,2 22,12 14,11 Z');
+const LOG = P('M-21,-1 C-23,-9 -13,-12 -8,-9 C-4,-13 4,-12 6,-9 C10,-13 19,-11 21,-4 C23,3 16,8 9,5 C5,9 -3,8 -7,5 C-12,9 -20,7 -21,-1 Z');
+function leaf(c, x, y, a, k, col) { c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); paper(c, LEAF, col, .6); c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-17, 0); c.lineTo(17, 0); c.stroke(); c.restore(); }
+function bell(c, k) { c.save(); c.scale(k, k); paper(c, snip(0, 13, 4.5, 4.5, 8, 2, .06), '#a8842c', .3); paper(c, BELL, GOLD, .7); c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-13, 7); c.lineTo(13, 7); c.stroke(); c.restore(); }
+function bow(c, k, col) { c.save(); c.scale(k, k); paper(c, BOWP, col, .7); paper(c, poly([[-5, -6], [5, -7], [6, 4], [-6, 5]]), RED, .4); c.restore(); }
+function logPiece(c, x, y, a, k) {
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); paper(c, LOG, '#5a3418', .6);
+  c.strokeStyle = '#3d2310'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-8, -8); c.quadraticCurveTo(-6, -1, -8, 5); c.moveTo(6, -9); c.quadraticCurveTo(8, -1, 6, 5); c.stroke(); c.restore();
+}
+function drawPoop(c, v) {
+  if (v === 0) logPiece(c, 0, -8, .05, 1);
+  else if (v === 1) { logPiece(c, -4, -7, .15, 1); logPiece(c, 6, -17, -.4, .8); }
+  else { logPiece(c, 0, -8, -.12, 1.05); logPiece(c, 14, -17, .95, .55); }
+}
+
 /* ---------- costumes (paper units: 0,0 is the belly, feet are near y 250) ---------- */
 const COST = {
   tree: {
@@ -250,7 +285,7 @@ const COST = {
   },
   bauble: {
     name: 'Bauble', headOver: 1, face: { x: 0, y: -195, rx: 34, ry: 42 }, sh: { x: 82, y: -80 }, sleeve: INK, mitt: '#f2d21b', leg: INK, boot: INK,
-    shape: circ(0, -10, 150),
+    shape: snip(0, -10, 150, 150, 36, 5, .012),
     draw(c) { paper(c, this.shape, RED); c.save(); c.clip(this.shape); paper(c, ell(-64, -84, 44, 22, -.7), '#ea6a5f', 0); c.restore(); },
     over(c) {
       c.save(); shadow(c, .5); c.strokeStyle = RED; c.lineWidth = 5; c.beginPath(); c.arc(0, -264, 11, 0, TAU); c.stroke(); c.restore();
@@ -277,7 +312,7 @@ const COST = {
     }
   },
   elf: {
-    name: 'Elf', headOver: 1, face: { x: 0, y: -168, rx: 34, ry: 42 }, sh: { x: 56, y: -95 }, sleeve: GREEN, mitt: RED, leg: WHITE, stripe: RED, boot: '#2f8a3b',
+    name: 'Elf', headOver: 1, face: { x: 0, y: -168, rx: 34, ry: 42 }, sh: { x: 56, y: -95 }, sleeve: GREEN, mitt: RED, leg: WHITE, stripe: RED, boot: '#2f8a3b', foot: ELF_BOOT,
     shape: poly([[-62, -120], [62, -120], [105, 70], [84, 110], [63, 70], [42, 110], [21, 70], [0, 110], [-21, 70], [-42, 110], [-63, 70], [-84, 110], [-105, 70]]),
     draw(c) {
       paper(c, this.shape, GREEN);
@@ -293,7 +328,7 @@ const COST = {
   },
   pudding: {
     name: 'Pudding', face: { x: 0, y: -40, rx: 35, ry: 43 }, sh: { x: 88, y: -62 }, sleeve: WHITE, mitt: RED, leg: '#24583a', boot: RED,
-    shape: circ(0, -30, 150),
+    shape: snip(0, -30, 152, 148, 30, 3, .022),
     icing: P('M-160,-200 L160,-200 L160,-72 Q132,-22 102,-62 Q72,-102 44,-52 Q18,-12 -10,-62 Q-40,-108 -70,-56 Q-100,-16 -126,-62 Q-142,-88 -160,-72 Z'),
     draw(c) {
       paper(c, this.shape, '#6b3f24');
@@ -301,40 +336,39 @@ const COST = {
       c.save(); c.clip(this.shape); paper(c, this.icing, '#f3ead8', .8); c.restore();
     },
     over(c) {
-      paper(c, ell(-24, -186, 28, 12, -.4), '#2f8a3b', .7); paper(c, ell(24, -186, 28, 12, .4), '#2f8a3b', .7);
-      paper(c, blobs([[0, -182, 9], [-9, -168, 8], [9, -168, 8]]), RED, .6);
+      leaf(c, -24, -186, -.4, 1.3, '#2f8a3b'); leaf(c, 24, -186, .4 + Math.PI, 1.3, '#2f8a3b');
+      paper(c, snip(0, -182, 9, 9, 9, 11, .08), RED, .6); paper(c, snip(-9, -168, 8, 8, 9, 12, .08), RED, .6); paper(c, snip(9, -168, 8, 8, 9, 13, .08), RED, .6);
     }
   },
   present: {
     name: 'Present', face: { x: 0, y: -40, rx: 34, ry: 42 }, sh: { x: 96, y: -78 }, sleeve: RED, mitt: WHITE, leg: INK, boot: RED,
-    shape: rect(-125, -150, 250, 250),
+    shape: poly([[-124, -150], [127, -146], [123, 101], [-128, 97]]),
     draw(c) {
       paper(c, this.shape, '#f2d21b');
-      paper(c, rect(-17, -150, 34, 250), RED, .4); paper(c, rect(-125, -57, 250, 34), RED, .4);
-      paper(c, rr(-136, -164, 272, 42, 4), '#e3bf12', .8); paper(c, rect(-17, -164, 34, 42), RED, 0);
+      c.save(); c.clip(this.shape); paper(c, poly([[-16, -152], [18, -152], [15, 104], [-19, 104]]), RED, .4); paper(c, poly([[-130, -58], [130, -54], [130, -21], [-130, -24]]), RED, .4); c.restore();
+      paper(c, poly([[-137, -165], [138, -161], [135, -121], [-134, -124]]), '#e3bf12', .8); paper(c, poly([[-17, -164], [18, -163], [17, -122], [-18, -123]]), RED, 0);
     },
     over(c) {
-      paper(c, ell(-30, -184, 31, 16, .4), '#c22825', .7); paper(c, ell(30, -184, 31, 16, -.4), '#c22825', .7);
-      paper(c, circ(0, -176, 11), RED, .6);
+      c.save(); c.translate(0, -180); bow(c, 1.9, '#c22825'); c.restore();
     }
   },
   star: {
     name: 'Star', face: { x: 0, y: -48, rx: 33, ry: 41 }, sh: { x: 50, y: -56 }, hip: { x: 30, y: 38 }, sleeve: '#27306b', mitt: WHITE, leg: '#27306b', boot: GOLD,
-    shape: starPath(0, -50, 178, 82),
-    draw(c) { paper(c, this.shape, GOLD); paper(c, starPath(0, -50, 112, 58), '#f7d95a', 0); }
+    shape: wonkyStar(0, -50, 178, 84, 2),
+    draw(c) { paper(c, this.shape, GOLD); paper(c, wonkyStar(0, -50, 112, 58, 6), '#f7d95a', 0); }
   },
   reindeer: {
-    name: 'Reindeer', headOver: 1, face: { x: 0, y: -185, rx: 33, ry: 41 }, sh: { x: 78, y: -85 }, sleeve: '#8a5a35', mitt: '#3a2415', leg: '#8a5a35', boot: '#3a2415',
-    shape: ell(0, -15, 112, 132),
+    name: 'Reindeer', headOver: 1, face: { x: 0, y: -185, rx: 33, ry: 41 }, sh: { x: 78, y: -85 }, sleeve: '#8a5a35', mitt: '#3a2415', leg: '#8a5a35', boot: '#3a2415', foot: HOOF, hand: HOOF_HAND,
+    shape: P('M0,-150 C52,-150 78,-104 84,-52 C92,6 118,52 104,92 C92,124 46,122 0,120 C-46,122 -92,124 -104,92 C-118,52 -92,6 -84,-52 C-78,-104 -52,-150 0,-150 Z'),
     draw(c) {
       paper(c, ell(-104, 62, 20, 14, -.5), '#f3ead8', .6);
-      paper(c, this.shape, '#8a5a35'); paper(c, ell(0, 22, 62, 86), '#e8d3b0', 0);
-      paper(c, rr(-50, -142, 100, 18, 9), RED, .6); paper(c, circ(0, -118, 11), GOLD, .6); c.fillStyle = INK; c.fill(circ(0, -115, 2.6));
+      paper(c, this.shape, '#8a5a35'); paper(c, snip(0, 26, 60, 82, 20, 9, .035), '#e8d3b0', 0);
+      paper(c, rr(-50, -142, 100, 18, 9), RED, .6); c.save(); c.translate(0, -116); bell(c, .85); c.restore();
     },
     under(c) {
       paper(c, ell(-52, -206, 23, 11, .5), '#8a5a35', .6); paper(c, ell(52, -206, 23, 11, -.5), '#8a5a35', .6);
       paper(c, ell(-52, -206, 13, 5, .5), '#e7a9a0', 0); paper(c, ell(52, -206, 13, 5, -.5), '#e7a9a0', 0);
-      paper(c, ell(0, -184, 50, 58), '#8a5a35', .7);
+      paper(c, snip(0, -184, 50, 58, 22, 4, .03), '#8a5a35', .7);
     },
     over(c) {
       [-1, 1].forEach(k => line(c, () => {
@@ -374,26 +408,26 @@ const STK = {
   dotW: { n: 'white spot', r: 14, draw: c => paper(c, circ(0, 0, 14), WHITE, .7) },
   flower: { n: 'yellow flower', r: 18, draw: c => flower(c, '#f2d21b') },
   pink: { n: 'pink flower', r: 18, draw: c => flower(c, '#ee7fa6') },
-  star: { n: 'gold star', r: 20, draw: c => paper(c, starPath(0, 0, 21, 9.5), GOLD, .7) },
-  holly: { n: 'sprig of holly', r: 24, draw: c => { paper(c, ell(-13, 2, 17, 8, -.5), '#2f8a3b', .6); paper(c, ell(13, 2, 17, 8, .5), '#2f8a3b', .6); paper(c, blobs([[0, -6, 6], [-5, 4, 5.5], [5, 4, 5.5]]), RED, .5); } },
+  star: { n: 'gold star', r: 20, draw: c => paper(c, wonkyStar(0, 0, 21, 9.5, 4), GOLD, .7) },
+  holly: { n: 'sprig of holly', r: 24, draw: c => { leaf(c, -13, 3, -.45, .85, '#2f8a3b'); leaf(c, 13, 3, .45 + Math.PI, .85, '#2f8a3b'); paper(c, snip(0, -6, 6, 6, 8, 21, .09), RED, .5); paper(c, snip(-5, 4, 5.5, 5.5, 8, 22, .09), RED, .5); paper(c, snip(5, 4, 5.5, 5.5, 8, 23, .09), RED, .5); } },
   mistletoe: { n: 'sprig of mistletoe', r: 24, draw: c => { paper(c, ell(-12, 3, 17, 7, -.6), '#86b56e', .6); paper(c, ell(12, 3, 17, 7, .6), '#86b56e', .6); paper(c, blobs([[0, -5, 6], [-5, 5, 5], [6, 6, 5]]), WHITE, .5); } },
-  bow: { n: 'bow', r: 24, draw: c => { paper(c, poly([[0, 0], [-24, -13], [-24, 13]]), '#c22825', .6); paper(c, poly([[0, 0], [24, -13], [24, 13]]), '#c22825', .6); paper(c, circ(0, 0, 7), RED, .5); } },
+  bow: { n: 'bow', r: 24, draw: c => bow(c, 1, '#c22825') },
   btnBlack: { n: 'black button', r: 14, draw: c => button(c, INK, '#77737c') },
   btnGold: { n: 'gold button', r: 14, draw: c => button(c, '#e2b93b', '#7a5d12') },
-  bell: { n: 'jingle bell', r: 16, draw: c => { paper(c, rr(-5, -18, 10, 9, 2), '#c9a34a', .4); paper(c, circ(0, 1, 13), GOLD, .7); c.fillStyle = INK; c.fill(circ(0, 4, 3)); c.fillRect(-1.2, 4, 2.4, 9); } },
+  bell: { n: 'jingle bell', r: 17, draw: c => bell(c, 1) },
   cane: { n: 'candy cane', r: 22, draw: c => { line(c, () => canePath(c), WHITE, 9); line(c, () => canePath(c), RED, 9, 0, [6, 7]); } },
   pompom: { n: 'pom-pom', r: 17, draw: c => { const b = [[0, 0, 9]]; for (let i = 0; i < 7; i++) b.push([Math.cos(i * TAU / 7) * 9, Math.sin(i * TAU / 7) * 9, 6.5]); paper(c, blobs(b), WHITE, .7); } },
-  cookie: { n: 'star biscuit', r: 19, draw: c => { paper(c, starPath(0, 0, 20, 11), '#b5742f', .7); c.fillStyle = WHITE; [[0, -9], [-8, 5], [8, 5]].forEach(q => c.fill(circ(q[0], q[1], 2.4))); } },
+  cookie: { n: 'gingerbread man', r: 21, draw: c => { paper(c, GINGER, '#b5742f', .7); c.fillStyle = WHITE; [[-3, -13], [3, -13], [0, -2], [0, 4]].forEach(q => c.fill(circ(q[0], q[1], 1.9))); } },
   patch: { n: 'patch', r: 18, draw: c => { paper(c, rect(-13, -13, 26, 26), '#f2d21b', .6); line(c, () => c.rect(-9, -9, 18, 18), INK, 1.5, 0, [4, 3]); } },
-  nose: { n: 'red nose', r: 16, draw: c => { paper(c, circ(0, 0, 14), RED, .7); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(circ(-5, -5, 3.5)); } },
+  nose: { n: 'red nose', r: 16, draw: c => { paper(c, snip(0, 0, 15, 13, 12, 41, .05), RED, .7); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(snip(-5, -5, 4, 3, 6, 42, .1)); } },
   heart: { n: 'heart', r: 17, draw: c => paper(c, P('M0,14 C-24,-4 -13,-20 0,-8 C13,-20 24,-4 0,14 Z'), '#c22825', .7) },
   flake: { n: 'snowflake', r: 18, draw: c => line(c, () => { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.moveTo(Math.cos(a) * 17, Math.sin(a) * 17); c.lineTo(-Math.cos(a) * 17, -Math.sin(a) * 17); } }, WHITE, 4.5) },
   sparkle: { n: 'sparkle', r: 19, draw: c => paper(c, sparklePath, WHITE, .7) },
   sequin: { n: 'teal sequin', r: 10, draw: c => sequin(c, '#1f9a94') },
   sequinP: { n: 'pink sequin', r: 10, draw: c => sequin(c, '#ee7fa6') },
-  cherry: { n: 'glacé cherry', r: 15, draw: c => { line(c, () => { c.moveTo(0, -6); c.quadraticCurveTo(2, -16, 10, -20); }, '#2f8a3b', 3, .4); paper(c, circ(0, 4, 12), '#c22825', .7); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(circ(-4, 0, 3)); } },
+  cherry: { n: 'glacé cherry', r: 15, draw: c => { line(c, () => { c.moveTo(0, -6); c.quadraticCurveTo(2, -16, 10, -20); }, '#2f8a3b', 3, .4); paper(c, snip(0, 4, 12, 12, 11, 31, .06), '#c22825', .7); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(snip(-4, 0, 3, 3, 6, 32, .1)); } },
   currant: { n: 'currants', r: 13, draw: c => paper(c, blobs([[-5, 2, 7], [6, -2, 6]]), '#43261a', .5) },
-  cream: { n: 'dollop of cream', r: 20, draw: c => paper(c, blobs([[-10, 4, 10], [10, 4, 10], [0, -6, 11], [0, 6, 9]]), '#fbf6ea', .7) },
+  cream: { n: 'dollop of cream', r: 22, draw: c => { paper(c, DOLLOP, '#fbf6ea', .7); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 1.5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-12, 3); c.quadraticCurveTo(0, -3, 12, 4); c.moveTo(-5, -6); c.quadraticCurveTo(3, -10, 9, -6); c.stroke(); } },
   orange: { n: 'orange slice', r: 16, draw: c => { paper(c, circ(0, 0, 15), '#f08a24', .7); paper(c, circ(0, 0, 11), '#f9b65c', 0); line(c, () => { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.moveTo(Math.cos(a) * 11, Math.sin(a) * 11); c.lineTo(-Math.cos(a) * 11, -Math.sin(a) * 11); } }, '#f08a24', 2, 0); } },
   flame: { n: 'brandy flame', r: 20, draw: c => { paper(c, P('M0,-22 C14,-6 14,6 9,13 A11,11 0 0 1 -9,13 C-14,6 -8,0 -6,-8 C-2,-4 -2,-14 0,-22 Z'), '#4aa3df', .7); paper(c, ell(0, 10, 5, 8), '#c7e7f8', 0); } },
   tag: { n: 'gift tag', r: 24, draw: c => { line(c, () => { c.moveTo(0, -14); c.quadraticCurveTo(-10, -30, -20, -24); }, RED, 2.5, .3); paper(c, poly([[-8, -24], [8, -24], [14, -14], [14, 22], [-14, 22], [-14, -14]]), '#c9a877', .7); c.fillStyle = INK; c.fill(circ(0, -14, 3.2)); c.fillRect(-8, 0, 16, 2); c.fillRect(-8, 8, 11, 2); } },
@@ -640,7 +674,7 @@ function drawDancer(c, d, p, X, G, z, direct) {
   c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - p.jump); SH = z;
   legs.forEach(g => {
     strokeLimb(c, [g.h, g.k, g.f], C.leg, 28, C.stripe);
-    c.save(); c.translate(g.f[0] + g.side * 9, g.f[1] + 5); paper(c, ell(0, 0, 24, 13), C.boot, .7); c.restore();
+    c.save(); c.translate(g.f[0] + g.side * 2, g.f[1] + 5); c.scale(g.side, 1); paper(c, C.foot || BOOT, C.boot, .7); c.restore();
     const n = g.side < 0 ? 'l' : 'r'; ride(n + 'lT', g.h, g.k); ride(n + 'lS', g.k, g.f);
     if (S && d._limbs) { const fc = R.feet[g.side < 0 ? 0 : 1].c; d.stickers.forEach((s, i) => { if (d._att[i] !== n + 'f') return; c.save(); c.translate(g.f[0] + g.side * 9 - fc[0], g.f[1] + 5 - fc[1]); drawSticker(c, s, C); c.restore(); }); }
   });
@@ -650,7 +684,7 @@ function drawDancer(c, d, p, X, G, z, direct) {
     if (!!a[2] !== front) return;
     const s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
     strokeLimb(c, [s0, e, h], C.sleeve, 24);
-    c.save(); c.translate(h[0], h[1]); paper(c, circ(0, 0, 17), C.mitt, .7); c.restore();
+    c.save(); c.translate(h[0], h[1]); c.rotate(Math.atan2(h[1] - e[1], h[0] - e[0]) - Math.PI / 2); c.scale(-side, 1); paper(c, C.hand || MITT, C.mitt, .7); c.restore();
     const n = side < 0 ? 'l' : 'r'; ride(n + 'aU', s0, e); ride(n + 'aF', e, h);
   });
   arms(false);
@@ -1009,8 +1043,21 @@ $('b-sound').addEventListener('click', e => {
 });
 
 /* ---------- dance floor ---------- */
-const POOP = blobs([[-7, 0, 8], [7, 0, 8], [0, -8, 8], [0, -17, 5]]);
-function plop() { if (!ac || !master) return; try { tone('sine', 320, ac.currentTime + .02, .25, .16, 80); } catch (e) {} }
+/* a raspberry: a low buzzy note that sags in pitch while a slowing flutter chops it up */
+function plop() {
+  if (!ac || !master) return;
+  try {
+    const t = ac.currentTime + .02, dur = .38 + Math.random() * .4, f0 = 95 + Math.random() * 50;
+    const o = ac.createOscillator(), flutter = ac.createOscillator(), depth = ac.createGain(), chop = ac.createGain(), lp = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * .55, t + dur);
+    flutter.type = 'square'; flutter.frequency.setValueAtTime(40 + Math.random() * 14, t); flutter.frequency.linearRampToValueAtTime(17, t + dur);
+    depth.gain.value = .5; chop.gain.value = .5; flutter.connect(depth); depth.connect(chop.gain);
+    lp.type = 'lowpass'; lp.frequency.value = 560; lp.Q.value = 3;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.7, t + .02); g.gain.setValueAtTime(.7, t + dur * .7); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(chop); chop.connect(lp); lp.connect(g); g.connect(master);
+    o.start(t); flutter.start(t); o.stop(t + dur + .05); flutter.stop(t + dur + .05);
+  } catch (e) {}
+}
 const LIGHTS = ['#d8322f', '#f2d21b', '#1f9a94', '#ee7fa6', '#f6f4ef'];
 const frac = v => v - Math.floor(v);
 function drawStage(t) {
@@ -1047,12 +1094,12 @@ function drawStage(t) {
     if (d.costume === 'reindeer') {
       const list = d._poops || (d._poops = []);
       if (nowS > (d._nextPoop || (d._nextPoop = nowS + 1 + Math.random() * 2))) {
-        list.push({ x: P.dx - 18 + Math.random() * 36, t0: nowS, r: Math.random() * .8 - .4 }); if (list.length > 14) list.shift();
+        list.push({ x: P.dx - 18 + Math.random() * 36, t0: nowS, r: Math.random() * .8 - .4, v: Math.floor(Math.random() * 3) }); if (list.length > 14) list.shift();
         d._nextPoop = nowS + 1.2 + Math.random() * 3.6; plop();
       }
       list.forEach(o => {
         const age = Math.floor((nowS - o.t0) * 12) / 12, y = Math.min(-4, -150 + .5 * 1500 * age * age);
-        c.save(); c.translate(X + o.x * z, G + y * z); c.scale(z, z); c.rotate(y < -4 ? o.r + age * 3 : o.r); SH = z; paper(c, POOP, '#5a3418', .6); c.restore();
+        c.save(); c.translate(X + o.x * z, G + y * z); c.scale(z, z); c.rotate(y < -4 ? o.r + age * 3 : o.r); SH = z; drawPoop(c, o.v); c.restore();
       });
     } else d._poops = null;
     drawDancer(c, d, P, X, G, z, false);
