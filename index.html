@@ -57,7 +57,9 @@ h1 span { display: inline-block; filter: drop-shadow(1px 3px 1px var(--shade)); 
   font-family: var(--hand); font-size: 1.5rem; line-height: 1.3; color: var(--ink); background: var(--tape);
   border: 0; padding: 0 .8em; cursor: pointer; box-shadow: 0 2px 3px var(--shade); transform: rotate(-1.6deg);
 }
-.tag:nth-child(even) { transform: rotate(1.3deg); }
+.chip { display: inline-flex; align-items: center; gap: 4px; }
+.chip:nth-child(even) .tag { transform: rotate(1.3deg); }
+.x { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--red); color: var(--white); font-size: 1.1rem; font-weight: 800; line-height: 1; cursor: pointer; box-shadow: 0 2px 3px var(--shade); padding: 0 0 2px; }
 .tag[aria-pressed="true"] { background: var(--yellow); box-shadow: 0 2px 3px var(--shade), inset 0 -4px 0 var(--red); }
 .tag.add { background: transparent; color: var(--mat-ink); box-shadow: none; border: 2px dashed var(--mat-bold); }
 .cast .btn.big { margin-left: auto; }
@@ -739,6 +741,14 @@ Object.keys(COST).forEach(k => {
   b.appendChild(cv); b.appendChild(document.createTextNode(C.name)); outfits.appendChild(b);
   b.addEventListener('click', () => { const d = cur(); if (d.costume === k) return; d.costume = k; sel = -1; if (d.stickers.length) autoDecorate(d); syncForm(); touch(); save(); });
 });
+let undo = null, undoT = 0;
+function removeDancer(i) {
+  if (dancers.length < 2) return;
+  undo = { d: dancers.splice(i, 1)[0], i };
+  ci = Math.min(ci > i ? ci - 1 : ci, dancers.length - 1); sel = -1;
+  clearTimeout(undoT); undoT = setTimeout(() => { undo = null; renderCast(); }, 8000);
+  renderCast(); syncForm(); touch(); save();
+}
 function renderCast() {
   castEl.textContent = '';
   if (mode === 'make') $('go').textContent = dancers.length > 1 ? 'Make them dance' : 'Make me dance';
@@ -746,8 +756,23 @@ function renderCast() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tag';
     b.textContent = d.name || 'Dancer ' + (i + 1); b.setAttribute('aria-pressed', String(i === ci && mode === 'make'));
     b.addEventListener('click', () => { ci = i; sel = -1; if (mode !== 'make') setMode('make'); renderCast(); syncForm(); touch(); });
-    castEl.appendChild(b);
+    const chip = document.createElement('span'); chip.className = 'chip'; chip.appendChild(b);
+    if (dancers.length > 1) {
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '\u00d7';
+      x.setAttribute('aria-label', 'Remove ' + b.textContent); x.title = 'Remove ' + b.textContent;
+      x.addEventListener('click', () => removeDancer(i));
+      chip.appendChild(x);
+    }
+    castEl.appendChild(chip);
   });
+  if (undo) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tag add'; b.textContent = 'undo: bring back ' + (undo.d.name || 'that dancer');
+    b.addEventListener('click', () => {
+      clearTimeout(undoT); dancers.splice(Math.min(undo.i, dancers.length), 0, undo.d); ci = Math.min(undo.i, dancers.length - 1); undo = null; sel = -1;
+      renderCast(); syncForm(); touch(); save();
+    });
+    castEl.appendChild(b);
+  }
   if (dancers.length < MAXD) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tag add'; b.textContent = '+ add a dancer';
     b.addEventListener('click', () => {
@@ -768,15 +793,11 @@ function syncForm() {
   outfits.querySelectorAll('.outfit').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === d.costume)));
   $('b-del').disabled = sel < 0;
 }
-$('f-name').addEventListener('input', e => { cur().name = e.target.value; const t = castEl.children[ci]; if (t) t.textContent = e.target.value || 'Dancer ' + (ci + 1); save(); });
+$('f-name').addEventListener('input', e => { cur().name = e.target.value; const t = castEl.children[ci] && castEl.children[ci].firstChild; if (t) t.textContent = e.target.value || 'Dancer ' + (ci + 1); save(); });
 $('f-size').addEventListener('change', e => { cur().size = +e.target.value; save(); });
 $('f-bw').addEventListener('change', e => { cur().bw = e.target.checked; touch(); save(); });
 $('f-zoom').addEventListener('input', e => { cur().pz = +e.target.value; touch(); save(); });
-$('f-remove').addEventListener('click', () => {
-  if (dancers.length < 2) return;
-  if (Date.now() - armed > 4000) { armed = Date.now(); $('f-remove').textContent = 'Press again to remove ' + (cur().name || 'this dancer'); return; }
-  dancers.splice(ci, 1); ci = Math.min(ci, dancers.length - 1); sel = -1; renderCast(); syncForm(); touch(); save();
-});
+$('f-remove').addEventListener('click', () => removeDancer(ci));
 
 /* ---------- carols, played on a little synth so nothing has to download ---------- */
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
