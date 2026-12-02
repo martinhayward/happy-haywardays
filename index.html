@@ -148,6 +148,15 @@ a.btn { text-decoration: none; }
   .bench { grid-template-columns: minmax(0, 1fr); }
   .outfits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #edit { max-height: 68vh; }
+  /* on a phone the decorations stand in a thin strip down the right of the dancer, so they can be stuck on without
+     scrolling away from it; the strip is as tall as the dancer's sheet and scrolls if the kit is longer */
+  .bench > .sheet { display: grid; grid-template-columns: minmax(0, 1fr) 60px; }
+  .bench > .sheet > .hint { grid-column: 1 / -1; }
+  .bench > .sheet > .tray { contain: size; overflow-y: auto; overscroll-behavior: contain; grid-template-columns: 48px; justify-content: center; align-content: start; gap: 6px; padding: 6px 0; background: var(--paper); box-shadow: inset 4px 0 6px -4px var(--shade); }
+  .bench > .sheet .stk { height: 48px; }
+  .bench > .sheet .stk canvas { width: 48px; height: 48px; }
+  .bench > .sheet .stk.wide { grid-column: auto; }
+  .bench > .sheet .stk.wide canvas { height: 22px; margin: 13px 0; }
   .cast .btn.big { margin-left: 0; }
   .cast .btn.cta { width: 100%; }
 }
@@ -977,6 +986,10 @@ $('b-clear').addEventListener('click', () => { sel = -1; cur().stickers = []; to
 /* tool scraps */
 const tray = $('tray'), outfits = $('outfits'), castEl = $('cast');
 let trayFor = '';
+/* on a phone the tray moves out of the Decorate card to stand beside the dancer; on a wide screen it goes back */
+const trayHome = tray.parentNode, trayNext = tray.nextSibling, phone = matchMedia('(max-width: 820px)');
+function placeTray() { if (phone.matches) edit.parentNode.insertBefore(tray, $('hint')); else trayHome.insertBefore(tray, trayNext); }
+placeTray(); if (phone.addEventListener) phone.addEventListener('change', placeTray); else phone.addListener(placeTray);
 function buildTray(costume) {
   if (trayFor === costume) return;
   trayFor = costume; tray.textContent = '';
@@ -1506,7 +1519,7 @@ function loop() {
   } else if (editDirty && edit.width) { editDirty = false; drawEdit(); }
 }
 const watchSize = new ResizeObserver(() => { if (sizeCanvas(edit)) editDirty = true; if (sizeCanvas(stage)) lastFrame = -1; });
-watchSize.observe(document.querySelector('.wrap')); watchSize.observe(stage);
+watchSize.observe(document.querySelector('.wrap')); watchSize.observe(stage); watchSize.observe(edit);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastFrame = -1; });
 
 dancers = load() || starters();
