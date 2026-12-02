@@ -390,7 +390,7 @@ function strokeLimb(c, pts, col, w, stripe) {
   c.restore();
 }
 /* an arm is [shoulder, elbow, front]: front = 1 puts it in front of the costume instead of behind */
-const pose = (la, ra, ll, rl, o) => Object.assign({ la, ra, ll, rl, rot: 0, dx: 0, jump: 0, sx: 1, hd: 0, air: 0 }, o);
+const pose = (la, ra, ll, rl, o) => Object.assign({ la, ra, ll, rl, rot: 0, dx: 0, jump: 0, sx: 1, hd: 0, hy: 0, air: 0 }, o);
 const mir = p => Object.assign({}, p, { la: p.ra, ra: p.la, ll: p.rl, rl: p.ll, rot: -p.rot, dx: -p.dx, hd: -p.hd });
 const both = p => [p, mir(p)];
 const four = (k, rest) => [k, rest, mir(k), rest];
@@ -425,13 +425,10 @@ const MOVES = {
   sprinkler: { rate: 2, p: [125, 100, 78, 55].map((a, i) => pose([150, 130], [a, 0, 1], STAND, [22, 0], { rot: (1.5 - i) * 5, hd: (i - 1.5) * 7, dx: (i - 1.5) * 6 })) },
   flail: { rate: 4, p: both(pose([172, -45], [138, 65, 1], [32, -22], [8, 0], { hd: 16, rot: -5, jump: 10 })) },
   egyptian: { rate: 2, p: both(pose([95, 90], [95, -90, 1], [16, -14], [16, -14], { dx: -18, hd: -6 })) },
-  headspin: { fn(beat) {
-    const turn = Math.floor(beat), e = ease(beat - turn);
-    return pose([95, -40, 1], [95, 40], SQUAT, SQUAT, { hd: (turn % 2 ? -360 : 360) * e, keep: 1 });
-  } }
+  nod: { rate: 2, p: four(pose([42, -112, 1], [42, -112, 1], [26, -40], [10, -10], { hd: 12, hy: 13, dx: -6, rot: -3 }), pose([42, -112, 1], [42, -112, 1], [12, -14], [12, -14], { hd: -3 })) }
 };
-const SOLO = ['chicken', 'sway', 'tiptoe', 'kick', 'wiggle', 'disco', 'hula', 'run', 'knees', 'dab', 'headspin', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
-const TOGETHER = ['jacks', 'chicken', 'cancan', 'jig', 'headspin', 'split'];
+const SOLO = ['chicken', 'sway', 'tiptoe', 'kick', 'wiggle', 'disco', 'hula', 'run', 'knees', 'dab', 'nod', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
+const TOGETHER = ['jacks', 'chicken', 'cancan', 'jig', 'nod', 'split'];
 const isTogether = beat => Math.floor(beat / 4) % 4 === 3;
 const L = (a, b, t) => a + (b - a) * t, L2 = (a, b, t, late) => [L(a[0], b[0], t), L(a[1], b[1], t), (late ? b : a)[2] || 0];
 function poseAt(beat, j) {
@@ -444,12 +441,13 @@ function poseAt(beat, j) {
     /* snap into each pose and overshoot a little, so limbs land with a flick */
     const w = Math.min(1, (u - i) / .5) - 1, t = 1 + 2.9 * w * w * w + 1.9 * w * w, tc = clamp(t, 0, 1), late = tc > .3;
     p = { la: L2(a.la, b.la, t, late), ra: L2(a.ra, b.ra, t, late), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t) };
-    ['rot', 'dx', 'hd'].forEach(k => { p[k] = L(a[k], b[k], t); });
+    ['rot', 'dx', 'hd', 'hy'].forEach(k => { p[k] = L(a[k], b[k], t); });
     const f = u - i, arc = f < .6 ? Math.sin(Math.PI * f / .6) : 0; /* a jump goes up, comes down and stands on the floor before the next step */
     p.jump = b.jump * arc; p.air = b.air * arc;
     p.sx = 1;
   }
-  p.hd += -clamp(p.rot, -15, 15) * .9 + (p.keep ? 0 : 7 * Math.sin(Math.PI * beat + j * 1.3)); p.hy = 5 * Math.cos(TAU * beat);
+  /* the head only ever tips a little and dips on the beat */
+  p.hd = clamp(p.hd - clamp(p.rot, -15, 15) * .9 + 5 * Math.sin(Math.PI * beat + j * 1.3), -20, 20); p.hy = (p.hy || 0) + 4 * Math.cos(TAU * beat);
   return p;
 }
 /* draws one dancer standing on the point (X, G); returns the paper-unit height of the sole so pointers can be mapped back */
@@ -805,9 +803,15 @@ function drawStage(t) {
     const x = frac(i * .618) * W + Math.sin(t * .8 + i) * 12 * k, y = frac(i * .371 + t * (.035 + (i % 5) * .011)) * (H + 20 * k) - 10 * k;
     c.beginPath(); c.arc(x, y, (2.5 + i % 4) * k, 0, TAU); c.fill();
   }
-  if (isTogether(beat)) for (let i = 0; i < 46; i++) {
-    const x = frac(i * .731 + Math.sin(t + i) * .01) * W, y = frac(i * .213 + t * (.32 + (i % 4) * .06)) * (H + 30 * k) - 15 * k;
-    c.save(); c.translate(x, y); c.rotate(t * (3 + i % 5) + i); c.fillStyle = LIGHTS[i % 4]; c.fillRect(-6 * k, -3 * k, 12 * k, 6 * k); c.restore();
+  const spb = A.spq * A.S.pulse;
+  for (let ph = Math.floor(beat / 16), n = 0; n < 2 && ph >= 0; n++, ph--) {
+    const t0 = (ph * 16 + 12) * spb;
+    for (let i = 0; i < 60; i++) {
+      const age = t - t0 - frac(i * .37) * 4 * spb, y = -15 * k + age * H * (.38 + (i % 5) * .05);
+      if (age < 0 || y > H + 15 * k) continue;
+      c.save(); c.translate(frac(i * .731 + ph * .17) * W + Math.sin(age * 3 + i) * 14 * k, y); c.rotate(age * (3 + i % 5) + i);
+      c.fillStyle = LIGHTS[i % 4]; c.fillRect(-6 * k, -3 * k, 12 * k, 6 * k); c.restore();
+    }
   }
   /* layout: one row, or two if that lets everyone be bigger */
   const n = dancers.length; let best = null;
