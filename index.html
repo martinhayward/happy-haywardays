@@ -1165,15 +1165,18 @@ function plop() {
 }
 const LIGHTS = ['#d8322f', '#f2d21b', '#1f9a94', '#ee7fa6', '#f6f4ef'];
 const frac = v => v - Math.floor(v);
+/* every flake has its own place, depth, sway and speed, so the snow never falls in rows or repeats */
+const SNOW = (r => Array.from({ length: 44 }, () => ({ x: r(), y: r(), z: r(), ph: r() * TAU, sw: .4 + r() * .9 })))(rng(1224));
 function drawStage(t, c, W, H, k) {
   const beat = Math.max(0, t / A.spq / A.S.pulse);
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = SHEET; c.fillRect(0, 0, W, H);
   /* punched-paper snow */
-  c.fillStyle = 'rgba(255,255,255,.85)';
-  for (let i = 0; i < 34; i++) {
-    const x = frac(i * .618) * W + Math.sin(t * .8 + i) * 12 * k, y = frac(i * .371 + t * (.035 + (i % 5) * .011)) * (H + 20 * k) - 10 * k;
-    c.beginPath(); c.arc(x, y, (2.5 + i % 4) * k, 0, TAU); c.fill();
-  }
+  c.fillStyle = '#fff';
+  SNOW.forEach(f => {                           /* near flakes are bigger, brighter and fall faster */
+    const x = f.x * W + Math.sin(t * f.sw + f.ph) * 14 * k * f.z, y = frac(f.y + t * (.025 + .05 * f.z)) * (H + 24 * k) - 12 * k;
+    c.globalAlpha = .5 + .45 * f.z; c.beginPath(); c.arc(x, y, (1.6 + 4.2 * f.z * f.z) * k, 0, TAU); c.fill();
+  });
+  c.globalAlpha = 1;
   const spb = A.spq * A.S.pulse;
   for (let ph = Math.floor(beat / 16), n = 0; n < 2 && ph >= 0; n++, ph--) {
     const t0 = (ph * 16 + 12) * spb;
