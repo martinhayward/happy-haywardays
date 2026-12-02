@@ -90,6 +90,10 @@ button, select, input { font: inherit; color: var(--ink); }
 .btn.yellow, .btn[aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
 .btn.big { font-family: var(--display); font-weight: 400; font-size: 1.6rem; line-height: 1.1; padding: .4em .9em; letter-spacing: .02em; }
 .btn:disabled { opacity: .4; cursor: default; }
+/* the one thing we most want pressed: "Make me dance" is the biggest button on the page */
+.btn.cta { font-size: clamp(2.1rem, 3.6vw, 2.9rem); padding: .42em 1.05em; min-height: 76px; transition: transform .12s; }
+.btn.cta:hover { transform: scale(1.04) rotate(-1deg); }
+@media (prefers-reduced-motion: reduce) { .btn.cta { transition: none; } .btn.cta:hover { transform: none; } }
 .link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font-size: .88rem; color: var(--muted); justify-self: start; }
 
 /* sheets of photo paper */
@@ -145,6 +149,7 @@ a.btn { text-decoration: none; }
   .outfits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #edit { max-height: 68vh; }
   .cast .btn.big { margin-left: 0; }
+  .cast .btn.cta { width: 100%; }
 }
 </style>
 
@@ -156,7 +161,7 @@ a.btn { text-decoration: none; }
 
   <nav class="cast" aria-label="Dancers">
     <span id="cast" class="cast"></span>
-    <button class="btn red big" id="go" type="button">Make me dance</button>
+    <button class="btn red big cta" id="go" type="button">Make me dance</button>
   </nav>
 
   <section class="bench" id="bench" aria-label="Craft bench">
@@ -1476,7 +1481,7 @@ window.addEventListener('pageshow', () => { if (!document.hidden) quiet(false); 
 const go = $('go');
 function setMode(m) {
   mode = m; $('bench').hidden = m !== 'make'; $('floor').hidden = m !== 'dance';
-  go.textContent = m === 'make' ? (dancers.length > 1 ? 'Make them dance' : 'Make me dance') : 'Back to the scissors';
+  go.textContent = m === 'make' ? (dancers.length > 1 ? 'Make them dance' : 'Make me dance') : 'Back to the scissors'; go.classList.toggle('cta', m === 'make');
   if (m === 'dance') { sel = -1; danceStart = performance.now() / 1000; danceSeed = Math.floor(Math.random() * 1e6); Object.keys(orders).forEach(k => delete orders[k]); dancers.forEach(d => { d._feet = null; d._poops = null; d._nextPoop = 0; }); sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
   else { if (rec) { rec.cancel = true; rec.mr.stop(); } stopMusic(); sizeCanvas(edit); editDirty = true; }
   renderCast();
