@@ -112,8 +112,6 @@ canvas { display: block; }
 .field span { line-height: 1.3; }
 .field input[type="text"], .field select { height: 44px; padding: 0 .7em; margin: 0; border: 2px solid var(--ink); background-color: var(--white); border-radius: 0; width: 100%; font-size: 1rem; font-weight: 700; line-height: 1; }
 input[type="range"] { width: 100%; margin: 0; accent-color: var(--red); height: 28px; }
-.check { display: flex; gap: 8px; align-items: center; font-size: .9rem; font-weight: 700; }
-.check input { width: 18px; height: 18px; accent-color: var(--red); }
 
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .note { margin: 0; font-size: .86rem; color: var(--muted); }
@@ -173,7 +171,6 @@ a.btn { text-decoration: none; }
         </div>
         <div class="row mid">
           <label class="btn red file" for="f-file">Add a photo<input class="vh" id="f-file" type="file" accept="image/*"></label>
-          <label class="check" for="f-bw"><input type="checkbox" id="f-bw" checked> Black and white, like a photocopy</label>
         </div>
         <label class="field" for="f-zoom"><span>Zoom the face</span><input id="f-zoom" type="range" min="1" max="6" step="0.01" value="1.8"></label>
         <p class="note" id="f-msg" aria-live="polite">This is a paper stand-in. Add a photo to give it your face. Photos stay in this browser and are never uploaded.</p>
@@ -503,7 +500,7 @@ function drawFace(c, d, F) {
   const p = ell(F.x, F.y, F.rx, F.ry);
   c.save(); c.clip(p);
   if (d.img) {
-    const im = d.bw ? d.imgBW : d.img, s = Math.max(2 * F.rx / d.iw, 2 * F.ry / d.ih) * d.pz;
+    const im = d.img, s = Math.max(2 * F.rx / d.iw, 2 * F.ry / d.ih) * d.pz;
     c.fillStyle = '#9d98a6'; c.fill(p);
     c.drawImage(im, F.x - d.fx * d.iw * s, F.y - d.fy * d.ih * s, d.iw * s, d.ih * s);
   } else {
@@ -815,7 +812,7 @@ function autoDecorate(d, rnd = Math.random) {
   d._dirty = true;
 }
 function newDancer(name, costume, size, seed) {
-  const d = { name, costume, size: size || 0, photo: null, fx: .5, fy: .4, pz: 1.8, bw: true, stickers: [], _dirty: true };
+  const d = { name, costume, size: size || 0, photo: null, fx: .5, fy: .4, pz: 1.8, stickers: [], _dirty: true };
   if (seed) autoDecorate(d, rng(seed));
   return d;
 }
@@ -824,7 +821,7 @@ let saveT = 0;
 function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(dancers.map(d => ({ name: d.name, costume: d.costume, size: d.size, photo: d.photo, fx: d.fx, fy: d.fy, pz: d.pz, bw: d.bw, stickers: d.stickers })))); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify(dancers.map(d => ({ name: d.name, costume: d.costume, size: d.size, photo: d.photo, fx: d.fx, fy: d.fy, pz: d.pz, stickers: d.stickers })))); } catch (e) {}
   }, 400);
 }
 function load() {
@@ -833,7 +830,7 @@ function load() {
     if (!Array.isArray(raw) || !raw.length) return null;
     return raw.slice(0, MAXD).map(r => {
       const d = newDancer(String(r.name || '').slice(0, 14), COST[r.costume] ? r.costume : 'tree', [0, 1, 2].includes(r.size) ? r.size : 0);
-      d.fx = +r.fx || .5; d.fy = +r.fy || .4; d.pz = clamp(+r.pz || 1.8, 1, 6); d.bw = r.bw !== false;
+      d.fx = +r.fx || .5; d.fy = +r.fy || .4; d.pz = clamp(+r.pz || 1.8, 1, 6);
       d.stickers = (Array.isArray(r.stickers) ? r.stickers : []).filter(s => s && KIT[d.costume].includes(s.k)).map(s => ({ k: s.k, x: +s.x || 0, y: +s.y || 0, r: +s.r || 0, z: clamp(+s.z || 1, .4, 3) }));
       if (typeof r.photo === 'string' && r.photo.startsWith('data:image/')) { d.photo = r.photo; setPhoto(d, r.photo); }
       return d;
@@ -845,11 +842,7 @@ function load() {
 function setPhoto(d, url) {
   const im = new Image();
   im.onload = () => {
-    d.iw = im.naturalWidth; d.ih = im.naturalHeight; d.img = im;
-    const cv = document.createElement('canvas'); cv.width = d.iw; cv.height = d.ih;
-    const c = cv.getContext('2d'); c.drawImage(im, 0, 0);
-    try { const D = c.getImageData(0, 0, cv.width, cv.height), a = D.data; for (let i = 0; i < a.length; i += 4) { const v = (.3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2] - 128) * 1.18 + 134; a[i] = a[i + 1] = a[i + 2] = v; } c.putImageData(D, 0, 0); } catch (e) {}
-    d.imgBW = cv; d._dirty = true; editDirty = true;
+    d.iw = im.naturalWidth; d.ih = im.naturalHeight; d.img = im; d._dirty = true; editDirty = true;
   };
   im.src = url;
 }
@@ -1046,7 +1039,7 @@ let armed = 0;
 function syncForm() {
   const d = cur();
   buildTray(d.costume);
-  $('f-name').value = d.name; $('f-name').placeholder = 'Dancer ' + (ci + 1); $('f-size').value = d.size; $('f-bw').checked = d.bw; $('f-zoom').value = d.pz;
+  $('f-name').value = d.name; $('f-name').placeholder = 'Dancer ' + (ci + 1); $('f-size').value = d.size; $('f-zoom').value = d.pz;
   $('f-zoom').disabled = !d.photo; $('f-remove').disabled = dancers.length < 2; $('f-remove').textContent = 'Remove this dancer'; armed = 0;
   document.querySelector('.file').firstChild.textContent = d.photo ? 'Change the photo' : 'Add a photo';
   outfits.querySelectorAll('.outfit').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === d.costume)));
@@ -1054,7 +1047,6 @@ function syncForm() {
 }
 $('f-name').addEventListener('input', e => { cur().name = e.target.value; const t = castEl.children[ci] && castEl.children[ci].firstChild; if (t) t.textContent = e.target.value || 'Dancer ' + (ci + 1); save(); });
 $('f-size').addEventListener('change', e => { cur().size = +e.target.value; save(); });
-$('f-bw').addEventListener('change', e => { cur().bw = e.target.checked; touch(); save(); });
 $('f-zoom').addEventListener('input', e => { cur().pz = +e.target.value; touch(); save(); });
 $('f-remove').addEventListener('click', () => removeDancer(ci));
 
