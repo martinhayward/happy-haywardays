@@ -157,9 +157,15 @@ a.btn { text-decoration: none; }
   .bench > .sheet .stk canvas { width: 48px; height: 48px; }
   .bench > .sheet .stk.wide { grid-column: auto; }
   .bench > .sheet .stk.wide canvas { height: 22px; margin: 13px 0; }
+  /* with the decorations up beside the dancer, their buttons come up too: the Decorate card leads the cards, and
+     drops its number since it is no longer the third thing down */
+  .tools > .deco { order: -1; }
+  .deco .num { display: none; }
   .cast .btn.big { margin-left: 0; }
   .cast .btn.cta { width: 100%; }
 }
+/* on a phone a pinch does the resizing, so the size slider is put away */
+@media (max-width: 820px) and (pointer: coarse) { .deco .field { display: none; } }
 </style>
 
 <div class="wrap">
@@ -199,8 +205,8 @@ a.btn { text-decoration: none; }
         <div class="outfits" id="outfits"></div>
       </section>
 
-      <section class="scrap">
-        <h2>3. Decorate</h2>
+      <section class="scrap deco">
+        <h2><span class="num">3. </span>Decorate</h2>
         <div class="tray" id="tray"></div>
         <label class="field" for="f-stk"><span id="stk-label">Size (tap a decoration first)</span><input id="f-stk" type="range" min="0.4" max="3" step="0.05" value="1" disabled></label>
         <div class="row">
@@ -909,7 +915,7 @@ function drawEdit() {
   E.z = z; E.X = W / 2; E.G = H / 2 + 285 * z;
   E.sole = drawDancer(c, d, REST, E.X, E.G, z, true);
   const att = attachments(d), loose = att.filter(a => !a).length;
-  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : FINGERS ? 'Drag a decoration to move it. Pinch with two fingers to resize or turn it, or tap it and use the slider.' : 'Drag a decoration to move it. Tap one to resize it with the slider or peel it off.';
+  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : FINGERS ? 'Drag a decoration to move it. Pinch with two fingers to resize or turn it' + (phone.matches ? '.' : ', or tap it and use the slider.') : 'Drag a decoration to move it. Tap one to resize it with the slider or peel it off.';
   if ($('hint').textContent !== note) $('hint').textContent = note;
   c.save(); c.translate(E.X, E.G); c.scale(z, z); c.translate(0, -E.sole); c.strokeStyle = RED; c.lineWidth = 2; c.setLineDash([2, 5]);
   d.stickers.forEach((q, i) => { if (!att[i]) ring(c, q); });
