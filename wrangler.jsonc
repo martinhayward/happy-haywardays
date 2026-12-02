@@ -7,5 +7,12 @@
   },
   "assets": {
     "directory": "."
-  }
+  },
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "happyhaywardays.com",
+      "custom_domain": true
+    }
+  ]
 }
