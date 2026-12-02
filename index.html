@@ -406,7 +406,7 @@ const MOVES = {
   twist: { rate: 2, p: both(pose([85, 85], [85, -75, 1], [40, -70], [24, -44], { rot: -10, dx: -18, hd: 12 })) },
   disco: { rate: 1, p: four(pose(ONHIP, [158, 6], [2, 0], [30, 0], { rot: 8, dx: 16, hd: -12 }), pose([45, -30, 1], [45, -30, 1], SQUAT, SQUAT)) },
   floss: { rate: 2, p: both(pose([80, 0, 1], [-35, 0], [16, -16], [16, -16], { dx: 22, rot: 5, hd: -8 })) },
-  spin: { rate: 2, p: [pose(UP, UP, STAND, STAND), pose(UP, UP, [20, -30], [20, -30], { sx: -1, jump: 40, air: 1 }), pose(UP, UP, STAND, STAND, { sx: -1 }), pose(UP, UP, [20, -30], [20, -30], { jump: 40, air: 1 })] },
+  jig: { rate: 2, p: four(pose(ONHIP, ONHIP, [2, 0], [36, 0], { rot: -6, dx: -10, hd: 16, jump: 6 }), pose(ONHIP, ONHIP, [12, -30], [12, -30], { jump: 16 })) },
   roof: { rate: 2, p: [pose([160, 40], [160, 40], [10, 0], [10, 0], { jump: 26 }), pose([115, -75, 1], [115, -75, 1], SQUAT, SQUAT)] },
   dab: { rate: 1, p: four(pose([125, 0], [115, -125, 1], [4, 0], [26, 0], { rot: 9, dx: 14, hd: -22 }), pose(OUT, OUT, SQUAT, SQUAT)) },
   run: { rate: 2, p: both(pose([40, 95, 1], [40, -30], [62, -112], [4, 0], { jump: 12, rot: -4, hd: 5 })) },
@@ -437,7 +437,7 @@ const MOVES = {
   } }
 };
 const SOLO = ['chicken', 'sway', 'cartwheel', 'kick', 'wiggle', 'disco', 'fly', 'run', 'knees', 'dab', 'headspin', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
-const TOGETHER = ['jacks', 'chicken', 'cancan', 'spin', 'headspin', 'split'];
+const TOGETHER = ['jacks', 'chicken', 'cancan', 'jig', 'headspin', 'split'];
 const isTogether = beat => Math.floor(beat / 4) % 4 === 3;
 const L = (a, b, t) => a + (b - a) * t, L2 = (a, b, t, late) => [L(a[0], b[0], t), L(a[1], b[1], t), (late ? b : a)[2] || 0];
 function poseAt(beat, j) {
@@ -452,7 +452,7 @@ function poseAt(beat, j) {
     p = { la: L2(a.la, b.la, t, late), ra: L2(a.ra, b.ra, t, late), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t) };
     ['rot', 'dx', 'hd'].forEach(k => { p[k] = L(a[k], b[k], t); });
     ['jump', 'air'].forEach(k => { p[k] = L(a[k], b[k], tc); });
-    p.sx = (tc > .5 ? b : a).sx; /* turning round is a hop and a flip, never a squash to a flat edge */
+    p.sx = 1;
   }
   const bounce = Math.abs(Math.sin(Math.PI * beat));
   p.jump += 10 * bounce;
