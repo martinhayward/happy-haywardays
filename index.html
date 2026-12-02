@@ -157,15 +157,18 @@ a.btn { text-decoration: none; }
   .bench > .sheet .stk canvas { width: 48px; height: 48px; }
   .bench > .sheet .stk.wide { grid-column: auto; }
   .bench > .sheet .stk.wide canvas { height: 22px; margin: 13px 0; }
-  /* with the decorations up beside the dancer, their buttons come up too: the Decorate card leads the cards, and
-     drops its number since it is no longer the third thing down */
-  .tools > .deco { order: -1; }
-  .deco .num { display: none; }
-  .cast .btn.big { margin-left: 0; }
-  .cast .btn.cta { width: 100%; }
+  /* everything for decorating lives on the dancer's sheet: the strip beside it and the buttons beneath. That leaves
+     the Decorate card empty, so it is put away, and the cards below run 1, 2. */
+  .bench > .sheet > .row, .bench > .sheet > .field { grid-column: 1 / -1; padding: 10px 12px 0; background: var(--sheet-edge); color: var(--ink); }
+  .bench > .sheet > .row { gap: 8px; }
+  .bench > .sheet > .row .btn { font-size: .9rem; padding: .45em .8em; }
+  .tools > .deco { display: none; }
+  /* the dance button comes last, after the making; on the dance floor it is the way back, up top */
+  .wrap > #go { justify-self: start; }
+  .wrap > #go.cta { width: 100%; justify-self: stretch; }
 }
 /* on a phone a pinch does the resizing, so the size slider is put away */
-@media (max-width: 820px) and (pointer: coarse) { .deco .field { display: none; } }
+@media (max-width: 820px) and (pointer: coarse) { #stk-field { display: none; } }
 </style>
 
 <div class="wrap">
@@ -206,10 +209,10 @@ a.btn { text-decoration: none; }
       </section>
 
       <section class="scrap deco">
-        <h2><span class="num">3. </span>Decorate</h2>
+        <h2>3. Decorate</h2>
         <div class="tray" id="tray"></div>
-        <label class="field" for="f-stk"><span id="stk-label">Size (tap a decoration first)</span><input id="f-stk" type="range" min="0.4" max="3" step="0.05" value="1" disabled></label>
-        <div class="row">
+        <label class="field" id="stk-field" for="f-stk"><span id="stk-label">Size (tap a decoration first)</span><input id="f-stk" type="range" min="0.4" max="3" step="0.05" value="1" disabled></label>
+        <div class="row" id="deco-btns">
           <button class="btn yellow" id="b-auto" type="button">Decorate it for me</button>
           <button class="btn" id="b-del" type="button" disabled>Peel it off</button>
           <button class="btn" id="b-clear" type="button">Peel everything off</button>
@@ -1025,8 +1028,17 @@ $('b-clear').addEventListener('click', () => { sel = -1; cur().stickers = []; to
 const tray = $('tray'), outfits = $('outfits'), castEl = $('cast');
 let trayFor = '';
 /* on a phone the tray moves out of the Decorate card to stand beside the dancer; on a wide screen it goes back */
-const trayHome = tray.parentNode, trayNext = tray.nextSibling, phone = matchMedia('(max-width: 820px)');
-function placeTray() { if (phone.matches) edit.parentNode.insertBefore(tray, $('hint')); else trayHome.insertBefore(tray, trayNext); }
+const trayHome = tray.parentNode, phone = matchMedia('(max-width: 820px)');
+function placeTray() {
+  const kit = [tray, $('stk-field'), $('deco-btns')], sheet = edit.parentNode;
+  if (phone.matches) {
+    sheet.insertBefore(tray, $('hint')); sheet.insertBefore($('deco-btns'), $('hint')); sheet.insertBefore($('stk-field'), $('hint'));
+    $('bench').after($('go'));                  /* the dance button follows the making */
+  } else {
+    kit.forEach(el => trayHome.appendChild(el));
+    document.querySelector('nav.cast').appendChild($('go'));
+  }
+}
 placeTray(); if (phone.addEventListener) phone.addEventListener('change', placeTray); else phone.addListener(placeTray);
 function buildTray(costume) {
   if (trayFor === costume) return;
@@ -1537,7 +1549,10 @@ function setMode(m) {
   else { if (rec) { rec.cancel = true; rec.mr.stop(); } stopMusic(); sizeCanvas(edit); editDirty = true; }
   renderCast();
 }
-go.addEventListener('click', () => setMode(mode === 'make' ? 'dance' : 'make'));
+go.addEventListener('click', () => {
+  setMode(mode === 'make' ? 'dance' : 'make');
+  if (phone.matches) document.querySelector('nav.cast').scrollIntoView({ block: 'start' });   /* on a phone the button was at the foot of the page: go up to what it opened */
+});
 let lastFrame = -1, danceStart = 0;
 function loop() {
   requestAnimationFrame(loop);
