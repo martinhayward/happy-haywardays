@@ -525,8 +525,7 @@ function poseAt(beat, j) {
     const w = Math.min(1, (u - i) / .5) - 1, t = 1 + 2.9 * w * w * w + 1.9 * w * w, tc = clamp(t, 0, 1), late = tc > .3;
     p = { la: L2(a.la, b.la, t, late), ra: L2(a.ra, b.ra, t, late), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t) };
     ['rot', 'dx', 'hd', 'hy'].forEach(k => { p[k] = L(a[k], b[k], t); });
-    const f = u - i, arc = f < .6 ? Math.sin(Math.PI * f / .6) : 0; /* a jump goes up, comes down and stands on the floor before the next step */
-    p.jump = b.jump * arc; p.air = b.air * arc;
+    p.jump = 0; p.air = 0; /* these moves never leave the floor; only the jump does */
     p.sx = 1;
   }
   /* the head only ever tips a little and dips on the beat */
@@ -536,28 +535,44 @@ function poseAt(beat, j) {
 /* A foot on the floor stays exactly where it was put down. The hips move above it and the leg bends to reach;
    when the body has travelled too far for that, the foot is picked up and set down again as a visible step. */
 const THIGH = 76, SHIN = 74, STRIDE = 44;
+/* How far below the hips the floor is. A foot posed within a hand's width of the lower one is meant to be standing too,
+   so the hips drop until it reaches and the other knee bends; a foot posed clearly higher is being lifted on purpose. */
+function soleOf(legs, p, hip) {
+  const low = Math.max(legs[0].f[1], legs[1].f[1]);
+  let y = low;
+  legs.forEach(g => { const gap = low - g.f[1]; y = Math.min(y, low - gap * clamp(1 - (gap - 20) / 20, 0, 1)); });
+  return L(y + 18, hip.y + 168, p.air || 0);
+}
 function plantFeet(d, legs, sole, p) {
-  const st = d._feet || (d._feet = [{ on: 0, x: 0 }, { on: 0, x: 0 }]), floor = sole - 18, flying = p.jump > 2 || p.air > .05;
-  legs.forEach((g, n) => {
+  const st = d._feet || (d._feet = [{ on: 0, x: 0 }, { on: 0, x: 0 }]), reach = THIGH + SHIN - .5;
+  if (p.jump > 2 || p.air > .05) { st[0].on = st[1].on = 0; return sole; }
+  let floor = sole - 18, stepped = false;
+  const plan = legs.map((g, n) => {
     const s = st[n];
-    if (flying || g.f[1] < floor - 7) { s.on = 0; return; }
-    let tx, ty = floor;
-    if (!s.on) { s.on = 1; s.x = g.f[0]; tx = s.x; }
-    else if (Math.abs(g.f[0] - s.x) > STRIDE || Math.hypot(s.x - g.h[0], floor - g.h[1]) > THIGH + SHIN - 1) { tx = (s.x + g.f[0]) / 2; ty = floor - 16; s.x = g.f[0]; }
-    else tx = s.x;
-    const dx = tx - g.h[0], dy = ty - g.h[1], dist = Math.min(Math.hypot(dx, dy), THIGH + SHIN - .5) || 1, base = Math.atan2(dy, dx);
+    if (g.f[1] < floor - 1) { s.on = 0; return null; }           /* this foot is being lifted on purpose */
+    if (!s.on) { s.on = 1; s.x = g.f[0]; return { x: s.x, up: 0 }; }
+    const far = Math.abs(g.f[0] - s.x) > STRIDE || Math.abs(s.x - g.h[0]) > reach - 30;
+    if (far && !stepped && legs[1 - n].f[1] >= floor - 1) { stepped = true; const mid = (s.x + g.f[0]) / 2; s.x = g.f[0]; return { x: mid, up: 16 }; } /* one foot at a time, and never while the other is in the air */
+    return { x: s.x, up: 0 };
+  });
+  /* drop the hips until every standing foot can reach the floor from where it is planted */
+  legs.forEach((g, n) => { const t = plan[n]; if (t && !t.up) { const dx = t.x - g.h[0]; floor = Math.min(floor, g.h[1] + Math.sqrt(Math.max(reach * reach - dx * dx, 900))); } });
+  legs.forEach((g, n) => {
+    const t = plan[n]; if (!t) return;
+    const dx = t.x - g.h[0], dy = floor - t.up - g.h[1], dist = Math.min(Math.hypot(dx, dy), reach) || 1, base = Math.atan2(dy, dx);
     const a = Math.acos(clamp((THIGH * THIGH + dist * dist - SHIN * SHIN) / (2 * THIGH * dist), -1, 1));
     const k1 = [g.h[0] + Math.cos(base + a) * THIGH, g.h[1] + Math.sin(base + a) * THIGH], k2 = [g.h[0] + Math.cos(base - a) * THIGH, g.h[1] + Math.sin(base - a) * THIGH];
     g.k = g.side * k1[0] > g.side * k2[0] ? k1 : k2;
     g.f = [g.h[0] + Math.cos(base) * dist, g.h[1] + Math.sin(base) * dist];
   });
+  return floor + 18;
 }
 /* draws one dancer standing on the point (X, G); returns the paper-unit height of the sole so pointers can be mapped back */
 function drawDancer(c, d, p, X, G, z, direct) {
   const C = COST[d.costume], hip = C.hip || HIP0;
   const legs = [-1, 1].map(side => { const a = side < 0 ? p.ll : p.rl, h = [side * hip.x + p.dx, hip.y], k = seg(h, rad(a[0]), 76, side), f = seg(k, rad(a[0] + a[1]), 74, side); return { side, h, k, f }; });
-  const sole = L(Math.max(legs[0].f[1], legs[1].f[1]) + 18, hip.y + 168, p.air || 0);
-  if (!direct) plantFeet(d, legs, sole, p);
+  let sole = soleOf(legs, p, hip);
+  if (!direct) sole = plantFeet(d, legs, sole, p);
   c.save(); c.fillStyle = 'rgba(40,30,60,.17)'; c.beginPath(); c.ellipse(X + p.dx * z, G + 3 * z, Math.max(30, 120 - p.jump * .6) * z, 11 * z, 0, 0, TAU); c.fill(); c.restore();
   c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - p.jump); SH = z;
   legs.forEach(g => {
