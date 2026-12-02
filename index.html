@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Snip & Jingle</title>
+<title>Happy Haywardays</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Covered+By+Your+Grace&family=Londrina+Solid:wght@400;900&family=Nunito:wght@600;700;800&display=swap">
@@ -124,7 +124,7 @@ input[type="range"] { width: 100%; accent-color: var(--red); height: 28px; }
 
 <div class="wrap">
   <header class="top">
-    <h1 id="title" aria-label="Snip &amp; Jingle">Snip &amp; Jingle</h1>
+    <h1 id="title" aria-label="Happy Haywardays">Happy Haywardays</h1>
     <p class="lede">Put your face in a paper Christmas costume, stick on decorations, then watch yourself dance to a carol. Add the rest of the family if you want company.</p>
   </header>
 
@@ -245,7 +245,7 @@ const COST = {
     }
   },
   bauble: {
-    name: 'Bauble', face: { x: 0, y: -195, rx: 34, ry: 42 }, sh: { x: 82, y: -80 }, sleeve: INK, mitt: '#f2d21b', leg: INK, boot: INK,
+    name: 'Bauble', headOver: 1, face: { x: 0, y: -195, rx: 34, ry: 42 }, sh: { x: 82, y: -80 }, sleeve: INK, mitt: '#f2d21b', leg: INK, boot: INK,
     shape: circ(0, -10, 150),
     draw(c) { paper(c, this.shape, RED); c.save(); c.clip(this.shape); paper(c, ell(-64, -84, 44, 22, -.7), '#ea6a5f', 0); c.restore(); },
     over(c) {
@@ -254,7 +254,7 @@ const COST = {
     }
   },
   santa: {
-    name: 'Santa', face: { x: 0, y: -170, rx: 35, ry: 43 }, sh: { x: 62, y: -95 }, sleeve: RED, mitt: WHITE, leg: RED, boot: INK,
+    name: 'Santa', headOver: 1, face: { x: 0, y: -170, rx: 35, ry: 43 }, sh: { x: 62, y: -95 }, sleeve: RED, mitt: WHITE, leg: RED, boot: INK,
     shape: P('M-72,-122 L72,-122 L122,118 L-122,118 Z'),
     draw(c) {
       paper(c, this.shape, RED);
@@ -273,7 +273,7 @@ const COST = {
     }
   },
   elf: {
-    name: 'Elf', face: { x: 0, y: -168, rx: 34, ry: 42 }, sh: { x: 56, y: -95 }, sleeve: GREEN, mitt: RED, leg: WHITE, stripe: RED, boot: '#2f8a3b',
+    name: 'Elf', headOver: 1, face: { x: 0, y: -168, rx: 34, ry: 42 }, sh: { x: 56, y: -95 }, sleeve: GREEN, mitt: RED, leg: WHITE, stripe: RED, boot: '#2f8a3b',
     shape: poly([[-62, -120], [62, -120], [105, 70], [84, 110], [63, 70], [42, 110], [21, 70], [0, 110], [-21, 70], [-42, 110], [-63, 70], [-84, 110], [-105, 70]]),
     draw(c) {
       paper(c, this.shape, GREEN);
@@ -364,15 +364,21 @@ function drawBody(c, d) {
   C.draw(c); drawFace(c, d, C.face); if (C.over) C.over(c);
   d.stickers.forEach(s => drawSticker(c, s));
 }
-const SPR = { x: -235, y: -322, w: 470, h: 504 };
+const SPR = { x: -235, y: -322, w: 470, h: 504 }, HSP = { w: 230, h: 250, ox: 115, oy: 155 };
 let SPRK = 1.5;
+/* two cut-outs per dancer, so the head can move on its own: the costume with its decorations, and the face with any hat or beard */
 function sprite(d) {
   if (d._spr && !d._dirty && d._k === SPRK) return d._spr;
-  const cv = d._spr || document.createElement('canvas'), k = SPRK;
-  cv.width = Math.ceil(SPR.w * k); cv.height = Math.ceil(SPR.h * k);
-  const c = cv.getContext('2d'), keep = SH;
-  c.setTransform(k, 0, 0, k, -SPR.x * k, -SPR.y * k); SH = k; drawBody(c, d); SH = keep;
-  d._spr = cv; d._dirty = false; d._k = k; return cv;
+  const k = SPRK, C = COST[d.costume], F = C.face, S = d._spr || { body: document.createElement('canvas'), head: document.createElement('canvas') }, keep = SH;
+  S.body.width = Math.ceil(SPR.w * k); S.body.height = Math.ceil(SPR.h * k);
+  let c = S.body.getContext('2d');
+  c.setTransform(k, 0, 0, k, -SPR.x * k, -SPR.y * k); SH = k;
+  C.draw(c); if (C.over && !C.headOver) C.over(c); d.stickers.forEach(s => drawSticker(c, s));
+  S.head.width = Math.ceil(HSP.w * k); S.head.height = Math.ceil(HSP.h * k);
+  c = S.head.getContext('2d');
+  c.setTransform(k, 0, 0, k, -(F.x - HSP.ox) * k, -(F.y - HSP.oy) * k);
+  drawFace(c, d, F); if (C.over && C.headOver) C.over(c);
+  SH = keep; d._spr = S; d._dirty = false; d._k = k; return S;
 }
 
 /* ---------- limbs and poses. Angles in degrees: 0 hangs straight down, 90 points out sideways, 180 points up ---------- */
@@ -383,49 +389,104 @@ function strokeLimb(c, pts, col, w, stripe) {
   if (stripe) { c.shadowColor = 'transparent'; c.lineCap = 'butt'; c.setLineDash([9, 11]); c.strokeStyle = stripe; c.stroke(); }
   c.restore();
 }
-const pose = (la, ra, ll, rl, o) => Object.assign({ la, ra, ll, rl, rot: 0, dx: 0, jump: 0, sx: 1 }, o);
+/* an arm is [shoulder, elbow, front]: front = 1 puts it in front of the costume instead of behind */
+const pose = (la, ra, ll, rl, o) => Object.assign({ la, ra, ll, rl, rot: 0, dx: 0, jump: 0, sx: 1, hd: 0, sq: 0, air: 0 }, o);
+const mir = p => Object.assign({}, p, { la: p.ra, ra: p.la, ll: p.rl, rl: p.ll, rot: -p.rot, dx: -p.dx, hd: -p.hd });
+const both = p => [p, mir(p)];
+const four = (k, rest) => [k, rest, mir(k), rest];
 const REST = pose([105, 10], [105, 10], [5, 0], [5, 0]);
-const ONHIP = [55, -100], UP = [160, 15], STAND = [8, 0];
+const ONHIP = [55, -100, 1], UP = [165, 10], OUT = [95, 0], STAND = [8, 0], WIDE = [38, 0], SQUAT = [34, -62];
+const crouch = pose(ONHIP, ONHIP, SQUAT, SQUAT, { sq: .07 });
+const ease = u => u * u * (3 - 2 * u);
+/* hd tilts the head, sq squashes (+) or stretches (-) the whole figure, air lifts both feet off the floor */
 const MOVES = {
-  wave: { rate: 1, p: [pose([165, 15], [85, -45], [4, 0], [14, 0], { rot: -6, dx: -10 }), pose([85, -45], [165, 15], [14, 0], [4, 0], { rot: 6, dx: 10 })] },
-  jacks: { rate: 1, p: [pose([165, 10], [165, 10], [30, 0], [30, 0], { jump: 34 }), pose([35, 0], [35, 0], [3, 0], [3, 0])] },
-  kick: { rate: 1, p: [pose(ONHIP, ONHIP, [2, 0], [78, -8], { rot: -5, dx: -8 }), pose(ONHIP, ONHIP, STAND, STAND), pose(ONHIP, ONHIP, [78, -8], [2, 0], { rot: 5, dx: 8 }), pose(ONHIP, ONHIP, STAND, STAND)] },
-  twist: { rate: 2, p: [pose([80, 80], [80, -70], [30, -45], [20, -30], { rot: -7, dx: -14 }), pose([80, -70], [80, 80], [20, -30], [30, -45], { rot: 7, dx: 14 })] },
-  disco: { rate: 1, p: [pose(ONHIP, [150, 8], [4, 0], [22, 0], { rot: 5, dx: 8 }), pose([150, 8], ONHIP, [22, 0], [4, 0], { rot: -5, dx: -8 })] },
-  floss: { rate: 2, p: [pose([75, 0], [-35, 0], STAND, STAND, { dx: 14, rot: 3 }), pose([-35, 0], [75, 0], STAND, STAND, { dx: -14, rot: -3 })] },
-  spin: { rate: 2, p: [pose(UP, UP, STAND, STAND), pose(UP, UP, STAND, STAND, { sx: .12 }), pose(UP, UP, STAND, STAND, { sx: -1 }), pose(UP, UP, STAND, STAND, { sx: -.12 })] },
-  roof: { rate: 2, p: [pose([150, 30], [150, 30], [10, 0], [10, 0], { jump: 14 }), pose([120, -70], [120, -70], [22, -35], [22, -35])] }
+  sway: { rate: 1, p: both(pose([170, 20], [75, -50, 1], [2, 0], [22, 0], { rot: -11, dx: -24, hd: 8 })) },
+  jacks: { rate: 1, p: [pose(UP, UP, WIDE, WIDE, { jump: 62, sq: -.08, air: 1 }), pose([30, 10, 1], [30, 10, 1], [14, -28], [14, -28], { sq: .1 })] },
+  kick: { rate: 1, p: four(pose([150, 10], ONHIP, [0, 0], [108, -6], { rot: -9, dx: -12, hd: 10, jump: 8 }), crouch) },
+  twist: { rate: 2, p: both(pose([85, 85], [85, -75, 1], [40, -70], [24, -44], { rot: -10, dx: -18, hd: 12 })) },
+  disco: { rate: 1, p: four(pose(ONHIP, [158, 6], [2, 0], [30, 0], { rot: 8, dx: 16, hd: -12 }), pose([45, -30, 1], [45, -30, 1], SQUAT, SQUAT, { sq: .08 })) },
+  floss: { rate: 2, p: both(pose([80, 0, 1], [-35, 0], [16, -16], [16, -16], { dx: 22, rot: 5, hd: -8 })) },
+  spin: { rate: 2, p: [pose(UP, UP, STAND, STAND, { sq: .08 }), pose(UP, UP, [20, -30], [20, -30], { sx: -1, jump: 40, air: 1, sq: -.08 }), pose(UP, UP, STAND, STAND, { sx: -1, sq: .08 }), pose(UP, UP, [20, -30], [20, -30], { jump: 40, air: 1, sq: -.08 })] },
+  roof: { rate: 2, p: [pose([160, 40], [160, 40], [10, 0], [10, 0], { jump: 26, sq: -.05 }), pose([115, -75, 1], [115, -75, 1], SQUAT, SQUAT, { sq: .08 })] },
+  dab: { rate: 1, p: four(pose([125, 0], [115, -125, 1], [4, 0], [26, 0], { rot: 9, dx: 14, hd: -22 }), pose(OUT, OUT, SQUAT, SQUAT, { sq: .08 })) },
+  run: { rate: 2, p: both(pose([40, 95, 1], [40, -30], [62, -112], [4, 0], { jump: 12, rot: -4, hd: 5 })) },
+  split: { rate: 1, p: [pose(UP, UP, [78, 0], [78, 0], { jump: 80, sq: -.1, air: 1 }), pose([40, 30, 1], [40, 30, 1], [42, -84], [42, -84], { sq: .14 })] },
+  shimmy: { rate: 4, p: both(pose([100, 25], [100, -25, 1], [16, -20], [16, -20], { rot: -5, dx: -7, hd: 6 })) },
+  slide: { rate: 1, p: both(pose([110, -60, 1], [60, 30], [30, -50], [6, 0], { dx: -46, rot: -8, hd: 6 })) },
+  rock: { rate: 2, p: [pose([60, 95, 1], [150, 0], [30, -40], [30, -40], { hd: 24, rot: 4 }), pose([60, 95, 1], [140, 20], [20, -20], [20, -20], { hd: -18, rot: -4, jump: 10 })] },
+  cancan: { rate: 1, p: four(pose(OUT, OUT, [0, 0], [105, -6], { jump: 10, rot: -6, hd: 6 }), pose(OUT, OUT, STAND, STAND, { sq: .06 })) },
+  /* the stupid ones */
+  chicken: { rate: 2, p: [pose([85, -150, 1], [85, -150, 1], SQUAT, SQUAT, { hd: 18, sq: .08 }), pose([38, -118, 1], [38, -118, 1], [18, -24], [18, -24], { hd: -14, jump: 6 })] },
+  noodle: { rate: 2, p: both(pose([125, 95], [60, -95, 1], [22, -34], [2, 0], { rot: -9, hd: 16, dx: -12 })) },
+  wiggle: { rate: 4, p: both(pose([150, 45], [150, 45], [28, -44], [28, -44], { dx: -18, rot: 8, hd: -12, sq: .04 })) },
+  knees: { rate: 2, p: [pose([70, 45, 1], [70, 45, 1], [44, -80], [44, -80], { sq: .06 }), pose([70, -70, 1], [70, -70, 1], [-8, 34], [-8, 34], { hd: 10 })] },
+  sprinkler: { rate: 2, p: [125, 100, 78, 55].map((a, i) => pose([150, 130], [a, 0, 1], STAND, [22, 0], { rot: (1.5 - i) * 5, hd: (i - 1.5) * 7, dx: (i - 1.5) * 6 })) },
+  flail: { rate: 4, p: both(pose([172, -45], [138, 65, 1], [32, -22], [8, 0], { hd: 16, rot: -5, jump: 10 })) },
+  egyptian: { rate: 2, p: both(pose([95, 90], [95, -90, 1], [16, -14], [16, -14], { dx: -18, hd: -6 })) },
+  cartwheel: { fn(beat) {
+    const turn = Math.floor(beat / 2), e = ease(beat / 2 - turn), dir = turn % 2 ? -1 : 1, R = dir * 360 * e;
+    return pose(UP, UP, [38 + R, 0], [38 - R, 0], { rot: R, dx: dir * (e - .5) * 70, air: 1, jump: 205 * Math.sin(Math.PI * e), keep: 1 });
+  } },
+  fly: { fn(beat) {
+    const w = Math.sin(TAU * beat / 2), R = 84 + 6 * w;
+    return pose([172, 0], [150, 50], [R, 14 * w], [-R, 14 * w], { rot: R, dx: 40 * Math.sin(Math.PI * beat / 4), air: 1, jump: 30 + 18 * w, hd: -60, keep: 1 });
+  } },
+  headspin: { fn(beat) {
+    const turn = Math.floor(beat), e = ease(beat - turn);
+    return pose([95, -40, 1], [95, 40], SQUAT, SQUAT, { hd: (turn % 2 ? -360 : 360) * e, sq: .05, keep: 1 });
+  } }
 };
-const SOLO = ['wave', 'kick', 'disco', 'twist', 'floss', 'roof'], TOGETHER = ['jacks', 'spin', 'roof'];
-const L = (a, b, t) => a + (b - a) * t, L2 = (a, b, t) => [L(a[0], b[0], t), L(a[1], b[1], t)];
+const SOLO = ['chicken', 'sway', 'cartwheel', 'kick', 'wiggle', 'disco', 'fly', 'run', 'knees', 'dab', 'headspin', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
+const TOGETHER = ['jacks', 'chicken', 'cancan', 'spin', 'headspin', 'split'];
+const isTogether = beat => Math.floor(beat / 4) % 4 === 3;
+const L = (a, b, t) => a + (b - a) * t, L2 = (a, b, t, late) => [L(a[0], b[0], t), L(a[1], b[1], t), (late ? b : a)[2] || 0];
 function poseAt(beat, j) {
   const bar = Math.floor(beat / 4);
-  const m = MOVES[bar % 4 === 3 ? TOGETHER[(bar >> 2) % TOGETHER.length] : SOLO[(bar + j * 2) % SOLO.length]];
-  const u = beat * m.rate, i = Math.floor(u), n = m.p.length, a = m.p[((i - 1) % n + n) % n], b = m.p[i % n];
-  let t = Math.min(1, (u - i) / .4); t = t * t * (3 - 2 * t);
-  const p = { la: L2(a.la, b.la, t), ra: L2(a.ra, b.ra, t), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t), rot: L(a.rot, b.rot, t), dx: L(a.dx, b.dx, t), jump: L(a.jump, b.jump, t), sx: L(a.sx, b.sx, t) };
-  p.jump += 7 * Math.abs(Math.sin(Math.PI * beat));
-  if (Math.abs(p.sx) < .06) p.sx = .06;
+  const m = MOVES[bar % 4 === 3 ? TOGETHER[(bar >> 2) % TOGETHER.length] : SOLO[(bar + j * 4) % SOLO.length]];
+  let p;
+  if (m.fn) p = m.fn(beat);
+  else {
+    const u = beat * m.rate, i = Math.floor(u), n = m.p.length, a = m.p[((i - 1) % n + n) % n], b = m.p[i % n];
+    /* snap into each pose and overshoot a little, so limbs land with a flick */
+    const w = Math.min(1, (u - i) / .5) - 1, t = 1 + 2.9 * w * w * w + 1.9 * w * w, tc = clamp(t, 0, 1), late = tc > .3;
+    p = { la: L2(a.la, b.la, t, late), ra: L2(a.ra, b.ra, t, late), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t) };
+    ['rot', 'dx', 'hd'].forEach(k => { p[k] = L(a[k], b[k], t); });
+    ['jump', 'sq', 'air'].forEach(k => { p[k] = L(a[k], b[k], tc); });
+    p.sx = (tc > .5 ? b : a).sx; /* turning round is a hop and a flip, never a squash to a flat edge */
+  }
+  const bounce = Math.abs(Math.sin(Math.PI * beat));
+  p.jump += 10 * bounce; p.sq += .045 * Math.cos(TAU * beat);
+  p.hd += -clamp(p.rot, -15, 15) * .9 + (p.keep ? 0 : 7 * Math.sin(Math.PI * beat + j * 1.3)); p.hy = 5 * Math.cos(TAU * beat);
   return p;
 }
 /* draws one dancer standing on the point (X, G); returns the paper-unit height of the sole so pointers can be mapped back */
 function drawDancer(c, d, p, X, G, z, direct) {
-  const C = COST[d.costume], hip = C.hip || HIP0;
+  const C = COST[d.costume], hip = C.hip || HIP0, sq = p.sq || 0;
   const legs = [-1, 1].map(side => { const a = side < 0 ? p.ll : p.rl, h = [side * hip.x + p.dx, hip.y], k = seg(h, rad(a[0]), 76, side), f = seg(k, rad(a[0] + a[1]), 74, side); return { side, h, k, f }; });
-  const sole = Math.max(legs[0].f[1], legs[1].f[1]) + 18;
-  c.save(); c.fillStyle = 'rgba(40,30,60,.17)'; c.beginPath(); c.ellipse(X + p.dx * z, G + 3 * z, Math.max(30, 120 - p.jump * 1.4) * z * (.35 + .65 * Math.abs(p.sx)), 11 * z, 0, 0, TAU); c.fill(); c.restore();
-  c.save(); c.translate(X, G); c.scale(z * p.sx, z); c.translate(0, -sole - p.jump); SH = z;
+  const sole = L(Math.max(legs[0].f[1], legs[1].f[1]) + 18, hip.y + 168, p.air || 0);
+  c.save(); c.fillStyle = 'rgba(40,30,60,.17)'; c.beginPath(); c.ellipse(X + p.dx * z, G + 3 * z, Math.max(30, 120 - p.jump * .6) * z, 11 * z, 0, 0, TAU); c.fill(); c.restore();
+  c.save(); c.translate(X, G); c.scale(z * p.sx * (1 + sq * .6), z * (1 - sq)); c.translate(0, -sole - p.jump); SH = z;
   legs.forEach(g => {
     strokeLimb(c, [g.h, g.k, g.f], C.leg, 28, C.stripe);
     c.save(); c.translate(g.f[0] + g.side * 9, g.f[1] + 5); paper(c, ell(0, 0, 24, 13), C.boot, .7); c.restore();
   });
   c.translate(p.dx, hip.y); c.rotate(rad(p.rot)); c.translate(0, -hip.y);
-  [-1, 1].forEach(side => {
-    const a = side < 0 ? p.la : p.ra, s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
+  const arms = front => [-1, 1].forEach(side => {
+    const a = side < 0 ? p.la : p.ra;
+    if (!!a[2] !== front) return;
+    const s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
     strokeLimb(c, [s0, e, h], C.sleeve, 24);
     c.save(); c.translate(h[0], h[1]); paper(c, circ(0, 0, 17), C.mitt, .7); c.restore();
   });
-  if (direct) drawBody(c, d); else c.drawImage(sprite(d), SPR.x, SPR.y, SPR.w, SPR.h);
+  arms(false);
+  if (direct) drawBody(c, d);
+  else {
+    const S = sprite(d), F = C.face, py = C.headOver ? F.y + F.ry * .8 : F.y;
+    c.drawImage(S.body, SPR.x, SPR.y, SPR.w, SPR.h);
+    c.save(); c.translate(F.x, py + (p.hy || 0) * (C.headOver ? 1 : .5)); c.rotate(rad(p.hd)); c.translate(-F.x, -py);
+    c.drawImage(S.head, F.x - HSP.ox, F.y - HSP.oy, HSP.w, HSP.h); c.restore();
+  }
+  arms(true);
   c.restore();
   return sole;
 }
@@ -751,6 +812,10 @@ function drawStage(t) {
     const x = frac(i * .618) * W + Math.sin(t * .8 + i) * 12 * k, y = frac(i * .371 + t * (.035 + (i % 5) * .011)) * (H + 20 * k) - 10 * k;
     c.beginPath(); c.arc(x, y, (2.5 + i % 4) * k, 0, TAU); c.fill();
   }
+  if (isTogether(beat)) for (let i = 0; i < 46; i++) {
+    const x = frac(i * .731 + Math.sin(t + i) * .01) * W, y = frac(i * .213 + t * (.32 + (i % 4) * .06)) * (H + 30 * k) - 15 * k;
+    c.save(); c.translate(x, y); c.rotate(t * (3 + i % 5) + i); c.fillStyle = LIGHTS[i % 4]; c.fillRect(-6 * k, -3 * k, 12 * k, 6 * k); c.restore();
+  }
   /* layout: one row, or two if that lets everyone be bigger */
   const n = dancers.length; let best = null;
   for (let rows = 1; rows <= 2; rows++) {
@@ -771,7 +836,7 @@ function drawStage(t) {
     c.restore();
   });
   /* string of paper lights that swap on the beat */
-  const m = Math.max(6, Math.round(W / (64 * k))), lit = Math.floor(beat) % 2;
+  const m = Math.max(6, Math.round(W / (64 * k))), lit = Math.floor(beat * (isTogether(beat) ? 2 : 1)) % 2;
   c.save(); c.strokeStyle = 'rgba(35,31,32,.55)'; c.lineWidth = 1.5 * k; c.beginPath();
   const ly = x => (10 + 14 * Math.sin(Math.PI * frac(x / W * 3))) * k;
   for (let x = 0; x <= W; x += 8 * k) x ? c.lineTo(x, ly(x)) : c.moveTo(x, ly(x));
@@ -797,8 +862,8 @@ let lastFrame = -1;
 function loop() {
   requestAnimationFrame(loop);
   if (mode === 'dance' && A) {
-    const f = Math.floor(clock() * 14); /* held frames, like stop-motion */
-    if (f !== lastFrame) { lastFrame = f; drawStage(f / 14); }
+    const f = Math.floor(clock() * 24);
+    if (f !== lastFrame) { lastFrame = f; drawStage(f / 24); }
   } else if (editDirty && edit.width) { editDirty = false; drawEdit(); }
 }
 new ResizeObserver(() => { if (sizeCanvas(edit)) editDirty = true; if (sizeCanvas(stage)) lastFrame = -1; }).observe(document.querySelector('.wrap'));
