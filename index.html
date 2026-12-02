@@ -146,7 +146,7 @@ a.btn { text-decoration: none; }
   <section class="bench" id="bench" aria-label="Craft bench">
     <div class="sheet">
       <canvas id="edit" role="img" aria-label="The dancer you are decorating"></canvas>
-      <p class="hint" id="hint">Drag a decoration to move it. Tap one, then press Peel it off, to remove it.</p>
+      <p class="hint" id="hint">Drag a decoration to move it. Tap one to resize it with the slider or peel it off.</p>
     </div>
 
     <div class="tools">
@@ -173,6 +173,7 @@ a.btn { text-decoration: none; }
       <section class="scrap">
         <h2>3. Decorate</h2>
         <div class="tray" id="tray"></div>
+        <label class="field" for="f-stk"><span id="stk-label">Size (tap a decoration first)</span><input id="f-stk" type="range" min="0.4" max="3" step="0.05" value="1" disabled></label>
         <div class="row">
           <button class="btn yellow" id="b-auto" type="button">Decorate it for me</button>
           <button class="btn" id="b-del" type="button" disabled>Peel it off</button>
@@ -487,9 +488,10 @@ const BAND_Y = { tree: 34, bauble: -30 };
 function drawSticker(c, s, C) {
   const K = STK[s.k];
   c.save(); if (K.clip) c.clip(C.shape);
-  c.translate(s.x, s.y); c.rotate(s.r || 0); K.draw(c); c.restore();
+  c.translate(s.x, s.y); c.rotate(s.r || 0); c.scale(s.z || 1, s.z || 1); K.draw(c); c.restore();
 }
-function hitSticker(s, x, y) { const dx = x - s.x, dy = y - s.y, K = STK[s.k]; return K.wide ? Math.abs(dx) < 162 && Math.abs(dy) < 36 : dx * dx + dy * dy < (K.r + 7) ** 2; }
+function hitSticker(s, x, y) { const dx = x - s.x, dy = y - s.y, K = STK[s.k], z = s.z || 1; return K.wide ? Math.abs(dx) < 162 * z && Math.abs(dy) < 36 * z : dx * dx + dy * dy < (K.r * z + 7) ** 2; }
+function ring(c, s) { const K = STK[s.k], z = s.z || 1; if (K.wide) c.strokeRect(s.x - 166 * z, s.y - 38 * z, 332 * z, 76 * z); else c.stroke(circ(s.x, s.y, K.r * z + 8)); }
 
 /* ---------- a dancer's body: costume, face, hat, decorations ---------- */
 function drawFace(c, d, F) {
@@ -830,7 +832,7 @@ function load() {
     return raw.slice(0, MAXD).map(r => {
       const d = newDancer(String(r.name || '').slice(0, 14), COST[r.costume] ? r.costume : 'tree', [0, 1, 2].includes(r.size) ? r.size : 0);
       d.fx = +r.fx || .5; d.fy = +r.fy || .4; d.pz = clamp(+r.pz || 1.8, 1, 6); d.bw = r.bw !== false;
-      d.stickers = (Array.isArray(r.stickers) ? r.stickers : []).filter(s => s && KIT[d.costume].includes(s.k)).map(s => ({ k: s.k, x: +s.x || 0, y: +s.y || 0, r: +s.r || 0 }));
+      d.stickers = (Array.isArray(r.stickers) ? r.stickers : []).filter(s => s && KIT[d.costume].includes(s.k)).map(s => ({ k: s.k, x: +s.x || 0, y: +s.y || 0, r: +s.r || 0, z: clamp(+s.z || 1, .4, 3) }));
       if (typeof r.photo === 'string' && r.photo.startsWith('data:image/')) { d.photo = r.photo; setPhoto(d, r.photo); }
       return d;
     });
@@ -894,16 +896,16 @@ function drawEdit() {
   E.z = z; E.X = W / 2; E.G = H / 2 + 285 * z;
   E.sole = drawDancer(c, d, REST, E.X, E.G, z, true);
   const att = attachments(d), loose = att.filter(a => !a).length;
-  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : 'Drag a decoration to move it. Tap one, then press Peel it off, to remove it.';
+  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : 'Drag a decoration to move it. Tap one to resize it with the slider or peel it off.';
   if ($('hint').textContent !== note) $('hint').textContent = note;
   c.save(); c.translate(E.X, E.G); c.scale(z, z); c.translate(0, -E.sole); c.strokeStyle = RED; c.lineWidth = 2; c.setLineDash([2, 5]);
-  d.stickers.forEach((q, i) => { if (!att[i]) { if (STK[q.k].wide) c.strokeRect(q.x - 166, q.y - 38, 332, 76); else c.stroke(circ(q.x, q.y, STK[q.k].r + 8)); } });
+  d.stickers.forEach((q, i) => { if (!att[i]) ring(c, q); });
   c.restore();
   const s = d.stickers[sel];
   if (s) {
     c.save(); c.translate(E.X, E.G); c.scale(z, z); c.translate(0, -E.sole);
     c.strokeStyle = INK; c.lineWidth = 2; c.setLineDash([6, 5]);
-    if (STK[s.k].wide) c.strokeRect(s.x - 166, s.y - 38, 332, 76); else c.stroke(circ(s.x, s.y, STK[s.k].r + 8));
+    ring(c, s);
     c.restore();
   }
 }
@@ -912,7 +914,13 @@ function toLocal(e) {
   return [((e.clientX - r.left) * edit.width / r.width - E.X) / E.z, ((e.clientY - r.top) * edit.height / r.height - E.G) / E.z + E.sole];
 }
 const inFace = (d, x, y) => { const F = COST[d.costume].face; return ((x - F.x) / F.rx) ** 2 + ((y - F.y) / F.ry) ** 2 < 1; };
-function touch() { cur()._dirty = true; editDirty = true; $('b-del').disabled = sel < 0; }
+function syncSel() {
+  const q = cur().stickers[sel];
+  $('b-del').disabled = !q; $('f-stk').disabled = !q; $('f-stk').value = q ? q.z || 1 : 1;
+  $('stk-label').textContent = q ? 'Size of the ' + STK[q.k].n : 'Size (tap a decoration first)';
+}
+function touch() { cur()._dirty = true; editDirty = true; syncSel(); }
+function resize(to) { const q = cur().stickers[sel]; if (!q) return; q.z = +clamp(to, .4, 3).toFixed(2); touch(); save(); }
 let drag = null;
 edit.addEventListener('pointerdown', e => {
   const [x, y] = toLocal(e), d = cur();
@@ -943,7 +951,8 @@ edit.addEventListener('pointermove', e => {
 const endDrag = () => { if (drag) { drag = null; edit.style.cursor = ''; save(); } };
 edit.addEventListener('pointerup', endDrag); edit.addEventListener('pointercancel', endDrag);
 edit.addEventListener('wheel', e => {
-  const d = cur(), [x, y] = toLocal(e);
+  const d = cur(), [x, y] = toLocal(e), q = d.stickers[sel];
+  if (q && hitSticker(q, x, y)) { e.preventDefault(); resize((q.z || 1) * (e.deltaY < 0 ? 1.08 : .93)); return; }
   if (!d.img || !inFace(d, x, y)) return;
   e.preventDefault(); d.pz = clamp(d.pz * (e.deltaY < 0 ? 1.06 : .94), 1, 6); $('f-zoom').value = d.pz; touch(); save();
 }, { passive: false });
@@ -953,8 +962,11 @@ document.addEventListener('keydown', e => {
   if (mode !== 'make' || sel < 0 || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   const s = cur().stickers[sel], step = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key];
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); peel(); }
+  else if (e.key === '+' || e.key === '=') { e.preventDefault(); resize((s.z || 1) * 1.1); }
+  else if (e.key === '-' || e.key === '_') { e.preventDefault(); resize((s.z || 1) / 1.1); }
   else if (step) { e.preventDefault(); s.x += step[0]; s.y += step[1]; touch(); save(); }
 });
+$('f-stk').addEventListener('input', e => resize(+e.target.value));
 $('b-auto').addEventListener('click', () => { sel = -1; autoDecorate(cur()); touch(); save(); });
 $('b-clear').addEventListener('click', () => { sel = -1; cur().stickers = []; touch(); save(); });
 
@@ -1036,7 +1048,7 @@ function syncForm() {
   $('f-zoom').disabled = !d.photo; $('f-remove').disabled = dancers.length < 2; $('f-remove').textContent = 'Remove this dancer'; armed = 0;
   document.querySelector('.file').firstChild.textContent = d.photo ? 'Change the photo' : 'Add a photo';
   outfits.querySelectorAll('.outfit').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === d.costume)));
-  $('b-del').disabled = sel < 0;
+  syncSel();
 }
 $('f-name').addEventListener('input', e => { cur().name = e.target.value; const t = castEl.children[ci] && castEl.children[ci].firstChild; if (t) t.textContent = e.target.value || 'Dancer ' + (ci + 1); save(); });
 $('f-size').addEventListener('change', e => { cur().size = +e.target.value; save(); });
@@ -1188,7 +1200,7 @@ function drawStage(t, c, W, H, k) {
     d.stickers.forEach((q, i) => {
       if (d._att[i]) return;
       const y0 = (q.y - R.sole) * z, drop = .5 * 1500 * z * fall * fall, down = y0 + drop >= -3 * z, turn = (i % 2 ? 1 : -1);
-      c.save(); c.translate(X + q.x * z + (down ? 0 : Math.sin(fall * 9 + i) * 8 * z), G + (down ? -3 * z : y0 + drop)); c.scale(z, z);
+      c.save(); c.translate(X + q.x * z + (down ? 0 : Math.sin(fall * 9 + i) * 8 * z), G + (down ? -3 * z : y0 + drop)); c.scale(z * (q.z || 1), z * (q.z || 1));
       c.rotate((q.r || 0) + turn * (down ? 1.3 : fall * 5)); SH = z; STK[q.k].draw(c); c.restore();
     });
     const name = d.name || 'Dancer ' + (j + 1), fs = 24 * best.s;
