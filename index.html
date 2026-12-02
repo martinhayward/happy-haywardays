@@ -788,7 +788,7 @@ function drawDancer(c, d, p, X, G, z, direct) {
 }
 
 /* ---------- state ---------- */
-const KEY = 'snipjingle.v2', MAXD = 6;
+const KEY = 'snipjingle.v2', MAXD = 4;
 try { localStorage.removeItem('snipjingle.v1'); } catch (e) {}
 let dancers = [], ci = 0, sel = -1, mode = 'make', editDirty = true;
 const cur = () => dancers[ci];
@@ -1176,15 +1176,8 @@ const LIGHTS = ['#d8322f', '#f2d21b', '#1f9a94', '#ee7fa6', '#f6f4ef'];
 const frac = v => v - Math.floor(v);
 /* every flake has its own place, depth, sway and speed, so the snow never falls in rows or repeats */
 const SNOW = (r => Array.from({ length: 44 }, () => ({ x: r(), y: r(), z: r(), ph: r() * TAU, sw: .4 + r() * .9 })))(rng(1224));
-/* layout: one row, or two if that lets everyone be bigger */
-function layoutFor(n, W, H) {
-  let best = null;
-  for (let rows = 1; rows <= 2; rows++) {
-    const cols = Math.ceil(n / rows), s = Math.min(W / (cols * 330 + 90), H / (rows * 640));
-    if (!best || s > best.s * 1.05) best = { rows, cols, s };
-  }
-  return best;
-}
+/* layout: everyone dances in one line, never stacked, as big as the sheet allows */
+function layoutFor(n, W, H) { return { rows: 1, cols: n, s: Math.min(W / (n * 330 + 90), H / 640) }; }
 function drawStage(t, c, W, H, k) {
   const beat = Math.max(0, t / A.spq / A.S.pulse);
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = SHEET; c.fillRect(0, 0, W, H);
@@ -1261,8 +1254,8 @@ const rctx = rcv.getContext('2d'), REC_SECS = 15, OUTRO = 3;
 const FB = 58, inner = document.createElement('canvas'); inner.width = rcv.width - FB * 2; inner.height = rcv.height - FB * 2;
 const ictx = inner.getContext('2d');
 /* The clip takes whichever of the usual shapes lets this cast dance biggest, so nobody is left small under a lot of
-   empty sheet: one dancer gets a portrait, two a square, three a wide screen, and so on. */
-const SHAPES = [[1080, 1350], [1080, 1920], [1080, 1080], [1920, 1080]];
+   empty sheet: one dancer gets a portrait, two a square, three or four a wide screen. */
+const SHAPES = [[1080, 1350], [1080, 1080], [1920, 1080]];
 function shapeClip() {
   const n = dancers.length; let pick = null, top = 0;
   SHAPES.forEach(q => {
