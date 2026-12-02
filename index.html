@@ -685,7 +685,9 @@ function drawDancer(c, d, p, X, G, z, direct) {
     if (!!a[2] !== front) return;
     const s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
     strokeLimb(c, [s0, e, h], C.sleeve, 24);
-    c.save(); c.translate(h[0], h[1]); c.rotate(Math.atan2(h[1] - e[1], h[0] - e[0]) - Math.PI / 2); c.scale(-side, 1); paper(c, C.hand || MITT, C.mitt, .7); c.restore();
+    c.save(); c.translate(h[0], h[1]); const turn = Math.atan2(h[1] - e[1], h[0] - e[0]) - Math.PI / 2;
+    /* pick the left- or right-handed cut-out so the thumb is always on the upper side of the hand, or towards the body when the arm is straight up or down */
+    c.rotate(turn); c.scale(Math.sin(turn) + .3 * side * Math.cos(turn) >= 0 ? 1 : -1, 1); paper(c, C.hand || MITT, C.mitt, .7); c.restore();
     const n = side < 0 ? 'l' : 'r'; ride(n + 'aU', s0, e); ride(n + 'aF', e, h);
   });
   arms(false);
