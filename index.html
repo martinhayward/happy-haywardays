@@ -416,6 +416,8 @@ const MOVES = {
   rock: { rate: 2, p: [pose([60, 95, 1], [150, 0], [30, -40], [30, -40], { hd: 24, rot: 4 }), pose([60, 95, 1], [140, 20], [20, -20], [20, -20], { hd: -18, rot: -4, jump: 10 })] },
   cancan: { rate: 1, p: four(pose(OUT, OUT, [0, 0], [105, -6], { jump: 10, rot: -6, hd: 6 }), pose(OUT, OUT, STAND, STAND)) },
   /* the stupid ones */
+  tiptoe: { rate: 1, p: both(pose([60, -120, 1], [60, -120, 1], [55, -100], [4, 0], { rot: -5, dx: -14, hd: -18 })) },
+  hula: { rate: 2, p: both(pose([140, 60], [140, 60], [20, -24], [4, 0], { dx: -22, rot: 8, hd: -10 })) },
   chicken: { rate: 2, p: [pose([85, -150, 1], [85, -150, 1], SQUAT, SQUAT, { hd: 18 }), pose([38, -118, 1], [38, -118, 1], [18, -24], [18, -24], { hd: -14, jump: 6 })] },
   noodle: { rate: 2, p: both(pose([125, 95], [60, -95, 1], [22, -34], [2, 0], { rot: -9, hd: 16, dx: -12 })) },
   wiggle: { rate: 4, p: both(pose([150, 45], [150, 45], [28, -44], [28, -44], { dx: -18, rot: 8, hd: -12 })) },
@@ -423,20 +425,12 @@ const MOVES = {
   sprinkler: { rate: 2, p: [125, 100, 78, 55].map((a, i) => pose([150, 130], [a, 0, 1], STAND, [22, 0], { rot: (1.5 - i) * 5, hd: (i - 1.5) * 7, dx: (i - 1.5) * 6 })) },
   flail: { rate: 4, p: both(pose([172, -45], [138, 65, 1], [32, -22], [8, 0], { hd: 16, rot: -5, jump: 10 })) },
   egyptian: { rate: 2, p: both(pose([95, 90], [95, -90, 1], [16, -14], [16, -14], { dx: -18, hd: -6 })) },
-  cartwheel: { fn(beat) {
-    const turn = Math.floor(beat / 2), e = ease(beat / 2 - turn), dir = turn % 2 ? -1 : 1, R = dir * 360 * e;
-    return pose(UP, UP, [38 + R, 0], [38 - R, 0], { rot: R, dx: dir * (e - .5) * 70, air: 1, jump: 205 * Math.sin(Math.PI * e), keep: 1 });
-  } },
-  fly: { fn(beat) {
-    const w = Math.sin(TAU * beat / 2), R = 84 + 6 * w;
-    return pose([172, 0], [150, 50], [R, 14 * w], [-R, 14 * w], { rot: R, dx: 40 * Math.sin(Math.PI * beat / 4), air: 1, jump: 30 + 18 * w, hd: -60, keep: 1 });
-  } },
   headspin: { fn(beat) {
     const turn = Math.floor(beat), e = ease(beat - turn);
     return pose([95, -40, 1], [95, 40], SQUAT, SQUAT, { hd: (turn % 2 ? -360 : 360) * e, keep: 1 });
   } }
 };
-const SOLO = ['chicken', 'sway', 'cartwheel', 'kick', 'wiggle', 'disco', 'fly', 'run', 'knees', 'dab', 'headspin', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
+const SOLO = ['chicken', 'sway', 'tiptoe', 'kick', 'wiggle', 'disco', 'hula', 'run', 'knees', 'dab', 'headspin', 'floss', 'sprinkler', 'twist', 'flail', 'slide', 'noodle', 'shimmy', 'egyptian', 'rock', 'roof'];
 const TOGETHER = ['jacks', 'chicken', 'cancan', 'jig', 'headspin', 'split'];
 const isTogether = beat => Math.floor(beat / 4) % 4 === 3;
 const L = (a, b, t) => a + (b - a) * t, L2 = (a, b, t, late) => [L(a[0], b[0], t), L(a[1], b[1], t), (late ? b : a)[2] || 0];
@@ -451,7 +445,8 @@ function poseAt(beat, j) {
     const w = Math.min(1, (u - i) / .5) - 1, t = 1 + 2.9 * w * w * w + 1.9 * w * w, tc = clamp(t, 0, 1), late = tc > .3;
     p = { la: L2(a.la, b.la, t, late), ra: L2(a.ra, b.ra, t, late), ll: L2(a.ll, b.ll, t), rl: L2(a.rl, b.rl, t) };
     ['rot', 'dx', 'hd'].forEach(k => { p[k] = L(a[k], b[k], t); });
-    ['jump', 'air'].forEach(k => { p[k] = L(a[k], b[k], tc); });
+    const arc = Math.sin(Math.PI * (u - i)); /* a jump goes up and comes down inside its step; nobody hangs in the air */
+    p.jump = b.jump * arc; p.air = b.air * arc;
     p.sx = 1;
   }
   const bounce = Math.abs(Math.sin(Math.PI * beat));
