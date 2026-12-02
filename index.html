@@ -1121,7 +1121,8 @@ function finale(q) {
   } catch (e) {}
 }
 function stopMusic() { clearInterval(pumpT); if (master) { master.disconnect(); master = null; } A = null; }
-const clock = () => (ac && ac.state === 'running' ? ac.currentTime : performance.now() / 1000 + A.off) - A.t0;
+let hiddenPause = false;
+const clock = () => (ac && (ac.state === 'running' || hiddenPause) ? ac.currentTime : performance.now() / 1000 + A.off) - A.t0;
 Object.keys(SONGS).forEach(k => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.dataset.k = k; b.textContent = SONGS[k].name; b.setAttribute('aria-pressed', 'false');
   b.addEventListener('click', () => startMusic(k)); $('songs').appendChild(b);
@@ -1358,6 +1359,20 @@ function recUI(on) {
 }
 $('b-rec').addEventListener('click', startRec);
 $('b-share').addEventListener('click', () => { if (clipFile && navigator.share) navigator.share({ files: [clipFile], title: 'Happy Haywardays', text: 'Happy Haywardays!' }).catch(() => {}); });
+
+/* The carol only plays while this tab is the one being looked at. Switching tabs, minimising the window or locking
+   the phone pauses the music and the dance together; coming back picks both up where they stopped. */
+function quiet(hide) {
+  if (!ac) return;
+  if (hide) {
+    hiddenPause = true;
+    if (rec) { rec.cancel = true; rec.mr.stop(); recMsg('Recording stopped because the page went into the background. Record again and keep this tab in front.'); }
+    ac.suspend();
+  } else { hiddenPause = false; if (mode === 'dance') ac.resume(); }
+}
+document.addEventListener('visibilitychange', () => quiet(document.hidden));
+window.addEventListener('pagehide', () => quiet(true));
+window.addEventListener('pageshow', () => { if (!document.hidden) quiet(false); });
 
 /* ---------- modes and the frame loop ---------- */
 const go = $('go');
