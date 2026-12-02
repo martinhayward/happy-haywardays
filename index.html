@@ -203,7 +203,7 @@ let SH = 1; /* device pixels per paper unit, so shadows keep their size */
 
 /* cut-paper title */
 (() => {
-  const t = $('title'), cols = ['#d8322f', '#f2d21b', '#f6f4ef', '#7fd6cf', '#f29bb9'], txt = t.textContent;
+  const t = $('title'), cols = ['#d8322f', '#f6f4ef', '#f0c22e'], txt = t.textContent;
   t.textContent = '';
   [...txt].forEach((ch, i) => {
     if (ch === ' ') { t.appendChild(document.createTextNode(' ')); return; }
