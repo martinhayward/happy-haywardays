@@ -142,7 +142,7 @@ input[type="range"] { width: 100%; margin: 0; accent-color: var(--red); height: 
   <section class="bench" id="bench" aria-label="Craft bench">
     <div class="sheet">
       <canvas id="edit" role="img" aria-label="The dancer you are decorating"></canvas>
-      <p class="hint">Drag a decoration to move it. Tap one, then press Peel it off, to remove it.</p>
+      <p class="hint" id="hint">Drag a decoration to move it. Tap one, then press Peel it off, to remove it.</p>
     </div>
 
     <div class="tools">
@@ -431,11 +431,13 @@ function sprite(d) {
   S.body.width = Math.ceil(SPR.w * k); S.body.height = Math.ceil(SPR.h * k);
   let c = S.body.getContext('2d');
   c.setTransform(k, 0, 0, k, -SPR.x * k, -SPR.y * k); SH = k;
-  C.draw(c); if (C.over && !C.headOver) C.over(c); d.stickers.forEach(s => drawSticker(c, s, C));
+  const att = attachments(d);
+  C.draw(c); if (C.over && !C.headOver) C.over(c); d.stickers.forEach((s, i) => { if (att[i] === 'body') drawSticker(c, s, C); });
   S.head.width = Math.ceil(HSP.w * k); S.head.height = Math.ceil(HSP.h * k);
   c = S.head.getContext('2d');
   c.setTransform(k, 0, 0, k, -(F.x - HSP.ox) * k, -(F.y - HSP.oy) * k);
-  drawFace(c, d, F); if (C.over && C.headOver) C.over(c);
+  drawFace(c, d, F); if (C.over && C.headOver) C.over(c); d.stickers.forEach((s, i) => { if (att[i] === 'head') drawSticker(c, s, C); });
+  d._att = att; d._limbs = att.some(a => a && a !== 'body' && a !== 'head');
   SH = keep; d._spr = S; d._dirty = false; d._k = k; return S;
 }
 
@@ -532,6 +534,35 @@ function poseAt(beat, j) {
   p.hd = clamp(p.hd - clamp(p.rot, -15, 15) * .9 + 5 * Math.sin(Math.PI * beat + j * 1.3), -20, 20); p.hy = (p.hy || 0) + 4 * Math.cos(TAU * beat);
   return p;
 }
+/* Decorations stick to whatever they were put on: the costume, the head, an arm, a hand, a leg or a boot, and travel with it.
+   Where each part sits in the resting pose is worked out once per outfit; a decoration that touches nothing is loose. */
+function restOf(C) {
+  if (C._rest) return C._rest;
+  const hip = C.hip || HIP0, R = { seg: [], feet: [], sole: 0 };
+  [-1, 1].forEach(side => {
+    const n = side < 0 ? 'l' : 'r', a = REST.la, s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
+    const l = REST.ll, hp = [side * hip.x, hip.y], k = seg(hp, rad(l[0]), 76, side), f = seg(k, rad(l[0] + l[1]), 74, side);
+    R.seg.push({ id: n + 'aU', a: s0, b: e, w: 17 }, { id: n + 'aF', a: e, b: h, w: 17, cap: 24 }, { id: n + 'lT', a: hp, b: k, w: 19 }, { id: n + 'lS', a: k, b: f, w: 19 });
+    R.feet.push({ id: n + 'f', c: [f[0] + side * 9, f[1] + 5] });
+    R.sole = Math.max(R.sole, f[1] + 18);
+  });
+  return (C._rest = R);
+}
+function distSeg(x, y, a, b) {
+  const vx = b[0] - a[0], vy = b[1] - a[1], t = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy), 0, 1);
+  return Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t);
+}
+function partAt(C, s) {
+  const x = s.x, y = s.y, F = C.face, R = restOf(C);
+  const hy = C.headOver ? F.y - 22 : F.y, hrx = C.headOver ? F.rx + 24 : F.rx * 1.15, hry = C.headOver ? F.ry + 48 : F.ry * 1.15;
+  if (((x - F.x) / hrx) ** 2 + ((y - hy) / hry) ** 2 < 1) return 'head';
+  if ([[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]].some(o => hitCtx.isPointInPath(C.shape, x + o[0], y + o[1]))) return 'body';
+  for (const f of R.feet) if (((x - f.c[0]) / 30) ** 2 + ((y - f.c[1]) / 19) ** 2 < 1) return f.id;
+  let best = null, bd = 1e9;
+  R.seg.forEach(g => { const dd = distSeg(x, y, g.a, g.b); if ((dd < g.w || (g.cap && Math.hypot(x - g.b[0], y - g.b[1]) < g.cap)) && dd < bd) { bd = dd; best = g.id; } });
+  return best;
+}
+const attachments = d => d.stickers.map(s => partAt(COST[d.costume], s));
 /* A foot on the floor stays exactly where it was put down. The hips move above it and the leg bends to reach;
    when the body has travelled too far for that, the foot is picked up and set down again as a visible step. */
 const THIGH = 76, SHIN = 74, STRIDE = 44;
@@ -569,7 +600,16 @@ function plantFeet(d, legs, sole, p) {
 }
 /* draws one dancer standing on the point (X, G); returns the paper-unit height of the sole so pointers can be mapped back */
 function drawDancer(c, d, p, X, G, z, direct) {
-  const C = COST[d.costume], hip = C.hip || HIP0;
+  const C = COST[d.costume], hip = C.hip || HIP0, S = direct ? null : sprite(d), R = restOf(C);
+  const ride = (id, A, B) => {                       /* draw what is stuck to the limb piece that now runs from A to B */
+    if (!S || !d._limbs) return;
+    const g = R.seg.find(q => q.id === id);
+    d.stickers.forEach((s, i) => {
+      if (d._att[i] !== id) return;
+      c.save(); c.translate(A[0], A[1]); c.rotate(Math.atan2(B[1] - A[1], B[0] - A[0]) - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0])); c.translate(-g.a[0], -g.a[1]);
+      drawSticker(c, s, C); c.restore();
+    });
+  };
   const legs = [-1, 1].map(side => { const a = side < 0 ? p.ll : p.rl, h = [side * hip.x + p.dx, hip.y], k = seg(h, rad(a[0]), 76, side), f = seg(k, rad(a[0] + a[1]), 74, side); return { side, h, k, f }; });
   let sole = soleOf(legs, p, hip);
   if (!direct) sole = plantFeet(d, legs, sole, p);
@@ -578,6 +618,8 @@ function drawDancer(c, d, p, X, G, z, direct) {
   legs.forEach(g => {
     strokeLimb(c, [g.h, g.k, g.f], C.leg, 28, C.stripe);
     c.save(); c.translate(g.f[0] + g.side * 9, g.f[1] + 5); paper(c, ell(0, 0, 24, 13), C.boot, .7); c.restore();
+    const n = g.side < 0 ? 'l' : 'r'; ride(n + 'lT', g.h, g.k); ride(n + 'lS', g.k, g.f);
+    if (S && d._limbs) { const fc = R.feet[g.side < 0 ? 0 : 1].c; d.stickers.forEach((s, i) => { if (d._att[i] !== n + 'f') return; c.save(); c.translate(g.f[0] + g.side * 9 - fc[0], g.f[1] + 5 - fc[1]); drawSticker(c, s, C); c.restore(); }); }
   });
   c.translate(p.dx, hip.y); c.rotate(rad(p.rot)); c.translate(0, -hip.y);
   const arms = front => [-1, 1].forEach(side => {
@@ -586,11 +628,12 @@ function drawDancer(c, d, p, X, G, z, direct) {
     const s0 = [side * C.sh.x, C.sh.y], e = seg(s0, rad(a[0]), 78, side), h = seg(e, rad(a[0] + a[1]), 72, side);
     strokeLimb(c, [s0, e, h], C.sleeve, 24);
     c.save(); c.translate(h[0], h[1]); paper(c, circ(0, 0, 17), C.mitt, .7); c.restore();
+    const n = side < 0 ? 'l' : 'r'; ride(n + 'aU', s0, e); ride(n + 'aF', e, h);
   });
   arms(false);
   if (direct) drawBody(c, d);
   else {
-    const S = sprite(d), F = C.face, py = C.headOver ? F.y + F.ry * .8 : F.y;
+    const F = C.face, py = C.headOver ? F.y + F.ry * .8 : F.y;
     c.drawImage(S.body, SPR.x, SPR.y, SPR.w, SPR.h);
     c.save(); c.translate(F.x, py + (p.hy || 0) * (C.headOver ? 1 : .5)); c.rotate(rad(p.hd)); c.translate(-F.x, -py);
     c.drawImage(S.head, F.x - HSP.ox, F.y - HSP.oy, HSP.w, HSP.h); c.restore();
@@ -715,6 +758,12 @@ function drawEdit() {
   const z = Math.min(W / 500, H / 630);
   E.z = z; E.X = W / 2; E.G = H / 2 + 285 * z;
   E.sole = drawDancer(c, d, REST, E.X, E.G, z, true);
+  const att = attachments(d), loose = att.filter(a => !a).length;
+  const note = loose ? (loose === 1 ? 'One decoration is not stuck to anything. It' : loose + ' decorations are not stuck to anything. They') + ' will drop to the floor when the dancing starts.' : 'Drag a decoration to move it. Tap one, then press Peel it off, to remove it.';
+  if ($('hint').textContent !== note) $('hint').textContent = note;
+  c.save(); c.translate(E.X, E.G); c.scale(z, z); c.translate(0, -E.sole); c.strokeStyle = RED; c.lineWidth = 2; c.setLineDash([2, 5]);
+  d.stickers.forEach((q, i) => { if (!att[i]) { if (STK[q.k].wide) c.strokeRect(q.x - 166, q.y - 38, 332, 76); else c.stroke(circ(q.x, q.y, STK[q.k].r + 8)); } });
+  c.restore();
   const s = d.stickers[sel];
   if (s) {
     c.save(); c.translate(E.X, E.G); c.scale(z, z); c.translate(0, -E.sole);
@@ -748,7 +797,7 @@ edit.addEventListener('pointerdown', e => {
 edit.addEventListener('pointermove', e => {
   if (!drag) return;
   const [x, y] = toLocal(e), d = cur();
-  if (drag.t === 's') { const s = d.stickers[sel]; s.x = Math.round(clamp(x - drag.ox, -215, 215)); s.y = Math.round(clamp(y - drag.oy, -300, 165)); }
+  if (drag.t === 's') { const s = d.stickers[sel]; s.x = Math.round(clamp(x - drag.ox, -235, 235)); s.y = Math.round(clamp(y - drag.oy, -305, 268)); }
   else {
     const F = COST[d.costume].face, sc = Math.max(2 * F.rx / d.iw, 2 * F.ry / d.ih) * d.pz;
     d.fx = clamp(d.fx - (x - drag.x) / (d.iw * sc), 0, 1); d.fy = clamp(d.fy - (y - drag.y) / (d.ih * sc), 0, 1);
@@ -970,6 +1019,13 @@ function drawStage(t) {
     const row = Math.floor(j / best.cols), inRow = row === best.rows - 1 ? n - row * best.cols : best.cols, col = j - row * best.cols;
     const X = W / 2 + (col - (inRow - 1) / 2) * 330 * best.s, G = (row + 1) * H / best.rows - 54 * best.s, z = best.s * SIZE[d.size || 0];
     drawDancer(c, d, poseAt(beat, j), X, G, z, false);
+    const fall = Math.floor((performance.now() / 1000 - danceStart) * 12) / 12, R = restOf(COST[d.costume]);
+    d.stickers.forEach((q, i) => {
+      if (d._att[i]) return;
+      const y0 = (q.y - R.sole) * z, drop = .5 * 1500 * z * fall * fall, down = y0 + drop >= -3 * z, turn = (i % 2 ? 1 : -1);
+      c.save(); c.translate(X + q.x * z + (down ? 0 : Math.sin(fall * 9 + i) * 8 * z), G + (down ? -3 * z : y0 + drop)); c.scale(z, z);
+      c.rotate((q.r || 0) + turn * (down ? 1.3 : fall * 5)); SH = z; STK[q.k].draw(c); c.restore();
+    });
     const name = d.name || 'Dancer ' + (j + 1), fs = 24 * best.s;
     c.save(); c.font = fs + 'px ' + HAND; const w = c.measureText(name).width + fs;
     c.translate(X, G + 30 * best.s); c.rotate(j % 2 ? .03 : -.035);
@@ -995,12 +1051,12 @@ const go = $('go');
 function setMode(m) {
   mode = m; $('bench').hidden = m !== 'make'; $('floor').hidden = m !== 'dance';
   go.textContent = m === 'make' ? (dancers.length > 1 ? 'Make them dance' : 'Make me dance') : 'Back to the scissors';
-  if (m === 'dance') { sel = -1; dancers.forEach(d => { d._feet = null; }); sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
+  if (m === 'dance') { sel = -1; danceStart = performance.now() / 1000; dancers.forEach(d => { d._feet = null; }); sizeCanvas(stage); startMusic(songKey); lastFrame = -1; }
   else { stopMusic(); sizeCanvas(edit); editDirty = true; }
   renderCast();
 }
 go.addEventListener('click', () => setMode(mode === 'make' ? 'dance' : 'make'));
-let lastFrame = -1;
+let lastFrame = -1, danceStart = 0;
 function loop() {
   requestAnimationFrame(loop);
   if (mode === 'dance' && A) {
