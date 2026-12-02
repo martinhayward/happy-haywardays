@@ -1368,8 +1368,18 @@ function quiet(hide) {
     hiddenPause = true;
     if (rec) { rec.cancel = true; rec.mr.stop(); recMsg('Recording stopped because the page went into the background. Record again and keep this tab in front.'); }
     ac.suspend();
-  } else { hiddenPause = false; if (mode === 'dance') ac.resume(); }
+  } else {
+    hiddenPause = false;
+    if (mode === 'dance') { try { ac.resume().catch(() => {}); } catch (e) {} setTimeout(soundLabel, 600); }
+  }
 }
+/* Safari will not restart sound on its own when you come back to a tab: it waits for a tap. So any tap or key press
+   on the page brings the music back, and the sound button says so while it is waiting. */
+const soundStuck = () => !!ac && mode === 'dance' && !document.hidden && ac.state !== 'running';
+function soundLabel() { $('b-sound').textContent = soundStuck() ? 'Tap anywhere for sound' : soundOn ? 'Sound on' : 'Sound off'; }
+function wake() { if (soundStuck()) { try { ac.resume().then(soundLabel, () => {}); } catch (e) {} } }
+document.addEventListener('pointerdown', wake, true);
+document.addEventListener('keydown', wake, true);
 document.addEventListener('visibilitychange', () => quiet(document.hidden));
 window.addEventListener('pagehide', () => quiet(true));
 window.addEventListener('pageshow', () => { if (!document.hidden) quiet(false); });
